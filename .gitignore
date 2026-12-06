@@ -1,0 +1,3 @@
+projects/*/build/
+__pycache__/
+*.pyc

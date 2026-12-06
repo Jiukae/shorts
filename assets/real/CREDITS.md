@@ -1,0 +1,11 @@
+# 실제 영상·사진 출처 (모두 Wikimedia Commons, 자유 라이선스)
+
+| 파일 | 원본 | 저작자 | 라이선스 |
+|---|---|---|---|
+| cns_fubao_farewell_20240303_480p.webm | File:"谢谢你带来的欢笑与幸福！"——韩国民众惜别"福宝".webm (480p 변환본) | 中国新闻社 China News Service | CC BY 3.0 |
+| aibao_twins_20240115.jpg | File:20240115 아이바오, 쌍둥바오.jpg (1280px) | YellowTurtle9 | CC BY 4.0 |
+| fubao_20240115.jpg | File:Fu bao 20240115.jpg (1280px) | *Youngjin | CC BY-SA 3.0 |
+| fubao_20240115_sleep.jpg | File:Fu Bao 20240115 02.jpg (1280px) | *Youngjin | CC BY-SA 4.0 |
+| fubao_tree_20230624.jpg | File:Everland Panda Fubao.jpg (1280px) | 악준동 | CC BY-SA 4.0 |
+
+영상에 쓸 때는 설명란에 저작자와 라이선스를 표기해야 합니다. CC BY-SA 자료를 쓰면 2차 저작물에도 같은 라이선스 조건이 붙을 수 있어 v1에는 넣지 않았습니다.

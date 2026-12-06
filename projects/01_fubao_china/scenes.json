@@ -1,0 +1,203 @@
+{
+  "title": [
+    "푸바오가 중국에 간",
+    "진짜 이유"
+  ],
+  "voice": {
+    "name": "ko-KR-InJoonNeural",
+    "rate": "+20%",
+    "pitch": "-2Hz",
+    "gap_sec": 0.12
+  },
+  "ai_style": "3D animated film still, adorable stylized character design, soft volumetric lighting, gentle cinematic color grading, highly detailed",
+  "ai_negative": "text, letters, words, watermark, logo, signature, deformed, extra limbs, extra ears, bad anatomy, blurry, oversaturated, lowres, orange fur, brown fur, red panda, raccoon",
+  "lines": [
+    {
+      "id": "L1",
+      "text": "푸바오가 한국을 떠나는 건, 태어나기 전부터 정해져 있었습니다.",
+      "highlight": [
+        "태어나기",
+        "전부터",
+        "정해져"
+      ]
+    },
+    {
+      "id": "L2",
+      "text": "해외 판다는 거의 다 중국이 빌려준 판다라서, 거기서 태어난 새끼도 중국 소유입니다.",
+      "highlight": [
+        "빌려준",
+        "중국",
+        "소유입니다."
+      ]
+    },
+    {
+      "id": "L3",
+      "text": "그리고 협약상, 해외에서 태어난 판다는 만 4살 전에 중국으로 가야 합니다.",
+      "highlight": [
+        "만",
+        "4살",
+        "전에"
+      ]
+    },
+    {
+      "id": "L4",
+      "text": "4살이면 짝을 찾을 나이인데, 한국엔 가족 말고는 판다가 없었거든요.",
+      "highlight": [
+        "짝을",
+        "가족",
+        "말고는"
+      ]
+    },
+    {
+      "id": "L5",
+      "text": "결국 2024년 4월, 푸바오는 중국으로 떠났습니다.",
+      "highlight": [
+        "2024년",
+        "4월,"
+      ]
+    },
+    {
+      "id": "L6",
+      "text": "그리고 이번 달, 쌍둥이 동생 루이바오, 후이바오도 같은 이유로 한국을 떠납니다.",
+      "highlight": [
+        "이번",
+        "달,",
+        "같은",
+        "이유로"
+      ]
+    }
+  ],
+  "shots": [
+    {
+      "id": "s1a",
+      "line": "L1",
+      "word": 0,
+      "type": "ai",
+      "seed": 101,
+      "motion": "push_in_fast",
+      "prompt": "extreme close-up portrait of an adorable baby giant panda with clean white fur, black round ears, black eye patches, black legs and black shoulder band, big glossy eyes looking straight at the camera, slightly sad expression, bamboo leaves softly blurred behind"
+    },
+    {
+      "id": "s1b",
+      "line": "L1",
+      "word": 4,
+      "type": "ai",
+      "seed": 201,
+      "motion": "push_in",
+      "prompt": "a small baby giant panda with clean white fur, black round ears, black eye patches, black legs and black shoulder band sitting alone on a wooden deck, seen from behind, looking up at an airplane flying across a pale morning sky, melancholic mood, wide shot"
+    },
+    {
+      "id": "s2a",
+      "line": "L2",
+      "word": 0,
+      "type": "ai",
+      "seed": 311,
+      "motion": "pan_right",
+      "prompt": "one single adult giant panda with clean white fur, black round ears, black eye patches, black legs and black shoulder band sitting alone beside a large antique world globe on a wooden floor of a cozy library, looking at the globe, warm lamp light, full body",
+      "negative_extra": ", two pandas, multiple animals, merged bodies",
+      "image": "s2a_s312.jpg"
+    },
+    {
+      "id": "s2b",
+      "line": "L2",
+      "word": 7,
+      "type": "ai",
+      "seed": 401,
+      "motion": "push_in",
+      "prompt": "a mother giant panda with clean white fur, black round ears, black eye patches, black legs and black shoulder band gently hugging her tiny baby panda cub, tender moment, warm sunlight, bamboo garden"
+    },
+    {
+      "id": "s3",
+      "line": "L3",
+      "word": 0,
+      "type": "ai",
+      "seed": 511,
+      "motion": "push_in",
+      "overlay": "stamp",
+      "prompt": "close-up of an old official contract document on a dark wooden desk, a red wax seal and a fountain pen beside it, dramatic window light, empty room",
+      "style": "cinematic film still, moody lighting, shallow depth of field, highly detailed, 3D render",
+      "negative_extra": ", animal, cat, dog, panda, person, hands",
+      "image": "s3_s511.jpg"
+    },
+    {
+      "id": "s4a",
+      "line": "L4",
+      "word": 0,
+      "type": "real_video",
+      "src": "assets/real/cns_fubao_farewell_20240303_480p.webm",
+      "ss": 24.0,
+      "crop": [
+        195,
+        0,
+        480,
+        480
+      ],
+      "label": "실제 영상",
+      "sub": "2024.3.3 푸바오",
+      "credit": "영상: China News Service (CC BY 3.0)"
+    },
+    {
+      "id": "s4b",
+      "line": "L4",
+      "word": 4,
+      "type": "real_photo",
+      "src": "assets/real/aibao_twins_20240115.jpg",
+      "crop": [
+        250,
+        160,
+        560,
+        560
+      ],
+      "label": "실제 사진",
+      "sub": "엄마 아이바오와 쌍둥이 동생",
+      "credit": "사진: YellowTurtle9 (CC BY 4.0), Wikimedia Commons"
+    },
+    {
+      "id": "s5a",
+      "line": "L5",
+      "word": 0,
+      "type": "real_video",
+      "src": "assets/real/cns_fubao_farewell_20240303_480p.webm",
+      "ss": 28.5,
+      "crop": [
+        187,
+        0,
+        480,
+        480
+      ],
+      "label": "실제 영상",
+      "sub": "마지막 공개일, 배웅하러 온 사람들",
+      "credit": "영상: China News Service (CC BY 3.0)"
+    },
+    {
+      "id": "s5b",
+      "line": "L5",
+      "word": 3,
+      "type": "ai",
+      "seed": 611,
+      "motion": "push_in",
+      "prompt": "one single large white cargo jet airplane taking off from a runway at dawn, seen from the side, pink and orange sunrise sky, cinematic wide shot",
+      "style": "cinematic film still, soft volumetric lighting, gentle color grading, highly detailed, 3D render",
+      "negative_extra": ", two airplanes, multiple airplanes",
+      "image": "s5b_s611.jpg"
+    },
+    {
+      "id": "s6a",
+      "line": "L6",
+      "word": 0,
+      "type": "ai",
+      "seed": 701,
+      "motion": "pull_out",
+      "prompt": "two fluffy young giant panda with clean white fur, black round ears, black eye patches, black legs and black shoulder band twins sitting side by side in a snowy bamboo forest, light snowfall, soft winter light, heartwarming"
+    },
+    {
+      "id": "s6b",
+      "line": "L6",
+      "word": 7,
+      "type": "ai",
+      "seed": 801,
+      "motion": "pull_out",
+      "prompt": "two young giant panda with clean white fur, black round ears, black eye patches, black legs and black shoulder band twins sitting side by side on a wooden deck, seen from behind, looking up at an airplane crossing a soft pink evening sky, bittersweet mood, wide shot"
+    }
+  ]
+}
