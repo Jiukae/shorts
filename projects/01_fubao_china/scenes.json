@@ -269,7 +269,11 @@
       "motion": "push_in",
       "prompt": "two tiny baby giant panda twin cubs, each a {C}, sitting side by side on a wooden deck, looking up at an airplane crossing a soft pink evening sky, bittersweet mood, full body, wide shot",
       "video_prompt": "Two tiny baby panda twins sitting on a wooden deck look up as an airplane slowly crosses the pink evening sky, soft breeze, 3D animated film.",
-      "image": "s6b_s811.jpg"
+      "image": "s6b_s811.jpg",
+      "clip_range": [
+        0,
+        26
+      ]
     },
     {
       "id": "s7",
