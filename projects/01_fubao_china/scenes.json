@@ -232,7 +232,11 @@
       "motion": "push_in",
       "image": "s5b_s611.jpg",
       "ipa": false,
-      "video_prompt": "A large white cargo jet airplane lifts off the runway and climbs into the pink and orange sunrise sky, camera follows, cinematic."
+      "video_prompt": "A large white cargo jet airplane lifts off the runway and climbs into the pink and orange sunrise sky, camera follows, cinematic.",
+      "clip_range": [
+        0,
+        30
+      ]
     },
     {
       "id": "s6a",
