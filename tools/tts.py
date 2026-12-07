@@ -70,6 +70,63 @@ def trim_silence(x, thr=0.01):
     return x[a:b], a / SR
 
 
+def silent_runs(x, thr=0.01, min_len=0.15):
+    """(start, end) seconds of stretches quieter than thr, measured in 10 ms windows."""
+    win = int(0.01 * SR)
+    n = len(x) // win
+    quiet = np.sqrt((x[:n * win].reshape(n, win) ** 2).mean(1)) < thr
+    runs, i = [], 0
+    while i < n:
+        if quiet[i]:
+            j = i
+            while j < n and quiet[j]:
+                j += 1
+            if (j - i) * 0.01 >= min_len:
+                runs.append((i * 0.01, j * 0.01))
+            i = j
+        else:
+            i += 1
+    return runs
+
+
+def set_pauses(x, words, pauses):
+    """Shorten the pause after given words, e.g. {"루이바오,": 0.25}: the silence that follows the
+    word is cut down to that many seconds and later word timings move earlier to match.
+    Word times are line-local seconds; returns the new audio and words."""
+    runs = silent_runs(x)
+    cuts = []  # (start, end) seconds removed from the line audio
+    for k, w in enumerate(words):
+        if w["text"] not in pauses:
+            continue
+        nxt_end = words[k + 1]["end"] if k + 1 < len(words) else len(x) / SR
+        run = next(((a, b) for a, b in runs if w["start"] <= a <= nxt_end), None)
+        if run is None or run[1] - run[0] <= pauses[w["text"]]:
+            continue
+        a, b = run
+        keep = pauses[w["text"]]
+        c0, c1 = a + keep / 2, b - keep / 2
+        cuts.append((c0, c1))
+        if k + 1 < len(words):  # the next word starts when its sound does
+            words[k + 1]["start"] = max(words[k + 1]["start"], b)
+
+    def remap(t):
+        shift = 0.0
+        for c0, c1 in cuts:
+            if t >= c1:
+                shift += c1 - c0
+            elif t > c0:
+                return c0 - shift
+        return t - shift
+
+    for w in words:
+        w["start"], w["end"] = remap(w["start"]), remap(w["end"])
+    keep_mask = np.ones(len(x), bool)
+    for c0, c1 in cuts:
+        keep_mask[int(c0 * SR):int(c1 * SR)] = False
+        print(f"  pause shortened by {c1 - c0:.2f}s")
+    return x[keep_mask], words
+
+
 def main():
     proj = Path(sys.argv[1])
     cfg = json.loads((proj / "scenes.json").read_text())
@@ -86,8 +143,13 @@ def main():
         # edge-tts offsets run ~40 ms ahead of the decoded audio; the first word's
         # offset also ignores the voice's leading silence, so clamp it to the line start.
         for w in words:
-            w["start"] = round(max(t, t + w["start"] + 0.04 - cut), 3)
-            w["end"] = round(max(t, t + w["end"] + 0.04 - cut), 3)
+            w["start"] = max(0.0, w["start"] + 0.04 - cut)
+            w["end"] = max(0.0, w["end"] + 0.04 - cut)
+        if ln.get("pauses"):
+            x, words = set_pauses(x, words, ln["pauses"])
+        for w in words:
+            w["start"] = round(t + w["start"], 3)
+            w["end"] = round(t + w["end"], 3)
         dur = len(x) / SR
         lines.append({"id": ln["id"], "text": ln["text"], "start": round(t, 3),
                       "end": round(t + dur, 3), "words": words})
