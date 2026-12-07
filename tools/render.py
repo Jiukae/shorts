@@ -592,11 +592,13 @@ def main():
             y0, x0 = (H - ch) // 2, (W - cw) // 2
             frame = cv2.resize(frame[y0:y0 + ch, x0:x0 + cw], (W, H), interpolation=cv2.INTER_LINEAR)
         # rental contract card slides up onto the desk, then the paw print slams onto it
-        if shot.get("overlay") == "contract":
-            # card in front of the panda's chest (below its face, above the captions)
+        card_t = t - shot["stamp_t"] + 0.35 if shot.get("overlay") == "contract" else -1
+        if card_t >= 0:
+            # the clip shows the paw press first; then the card slides up in front of the panda's
+            # chest (below its face, above the captions) and the paw print slams onto it
             cs = shot.get("contract_scale", 0.66)
             card, pw = scaled(contract, cs), scaled(paw, cs)
-            ut = min(1, lt / 0.25)
+            ut = min(1, card_t / 0.25)
             cx = (W - card.width) // 2
             cy = shot.get("contract_top", 985) + int(300 * (1 - ease_out(ut)))
             alpha_over(frame, card, cx, cy)
