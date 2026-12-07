@@ -7,18 +7,37 @@
     "name": "ko-KR-InJoonNeural",
     "rate": "+20%",
     "pitch": "-2Hz",
-    "gap_sec": 0.12
+    "gap_sec": 0.1
   },
-  "ai_style": "3D animated film still, adorable stylized character design, soft volumetric lighting, gentle cinematic color grading, highly detailed",
-  "ai_negative": "text, letters, words, watermark, logo, signature, deformed, extra limbs, extra ears, bad anatomy, blurry, oversaturated, lowres, orange fur, brown fur, red panda, raccoon",
+  "character": "baby giant panda character, round fluffy white head, black round ears, big black eye patches, big glossy eyes, black arms and legs",
+  "reference_image": "ai_images/s1a_s101.jpg",
+  "ai_style": "3D animated film still, soft volumetric lighting, highly detailed",
+  "ai_negative": "text, letters, words, watermark, logo, signature, deformed, extra limbs, extra ears, bad anatomy, blurry, oversaturated, lowres, orange fur, brown fur, red panda, raccoon, realistic photo",
+  "hook": {
+    "lines": [
+      [
+        "푸바오는 태어나기 전부터",
+        78,
+        false
+      ],
+      [
+        "중국에 갈",
+        112,
+        false
+      ],
+      [
+        "운명이었습니다",
+        132,
+        true
+      ]
+    ]
+  },
   "lines": [
     {
       "id": "L1",
-      "text": "푸바오가 한국을 떠나는 건, 태어나기 전부터 정해져 있었습니다.",
+      "text": "푸바오는 태어나기 전부터 중국에 갈 운명이었습니다.",
       "highlight": [
-        "태어나기",
-        "전부터",
-        "정해져"
+        "운명"
       ]
     },
     {
@@ -26,8 +45,7 @@
       "text": "해외 판다는 거의 다 중국이 빌려준 판다라서, 거기서 태어난 새끼도 중국 소유입니다.",
       "highlight": [
         "빌려준",
-        "중국",
-        "소유입니다."
+        "소유"
       ]
     },
     {
@@ -53,71 +71,101 @@
       "text": "결국 2024년 4월, 푸바오는 중국으로 떠났습니다.",
       "highlight": [
         "2024년",
-        "4월,"
+        "4월"
       ]
     },
     {
       "id": "L6",
-      "text": "그리고 이번 달, 쌍둥이 동생 루이바오, 후이바오도 같은 이유로 한국을 떠납니다.",
+      "text": "그리고 2026년 12월 셋째 주, 쌍둥이 동생 루이바오, 후이바오도 같은 이유로 한국을 떠납니다.",
       "highlight": [
-        "이번",
-        "달,",
+        "2026년",
+        "12월",
+        "셋째",
+        "주",
         "같은",
         "이유로"
       ]
     }
   ],
+  "endcard": {
+    "duration": 2.5,
+    "date_text": [
+      [
+        "마지막 공개일은",
+        false
+      ],
+      [
+        "12월 11일",
+        true
+      ]
+    ],
+    "question_at": 0.8,
+    "question": [
+      "여러분은 루이·후이에게",
+      "마지막으로 뭐라고 말하고 싶나요?",
+      "댓글로 남겨 주세요"
+    ]
+  },
   "shots": [
     {
       "id": "s1a",
       "line": "L1",
       "word": 0,
       "type": "ai",
-      "seed": 101,
       "motion": "push_in_fast",
-      "prompt": "extreme close-up portrait of an adorable baby giant panda with clean white fur, black round ears, black eye patches, black legs and black shoulder band, big glossy eyes looking straight at the camera, slightly sad expression, bamboo leaves softly blurred behind"
+      "image": "s1a_s101.jpg",
+      "ipa": false,
+      "video_prompt": "The adorable baby panda slowly blinks its big glossy eyes and tilts its head slightly to the side, bamboo leaves sway gently in the background, soft light, 3D animated film."
     },
     {
       "id": "s1b",
       "line": "L1",
-      "word": 4,
+      "word": 3,
       "type": "ai",
-      "seed": 201,
+      "seed": 221,
       "motion": "push_in",
-      "prompt": "a small baby giant panda with clean white fur, black round ears, black eye patches, black legs and black shoulder band sitting alone on a wooden deck, seen from behind, looking up at an airplane flying across a pale morning sky, melancholic mood, wide shot"
+      "prompt": "the {C} sitting alone on a wooden deck in a zoo enclosure, looking up at an airplane flying across a pale morning sky, melancholic mood, full body, wide shot",
+      "video_prompt": "The baby panda sitting on the wooden deck slowly turns its head and looks up at an airplane flying across the morning sky, gentle breeze, 3D animated film.",
+      "ipa_scale": 0.35,
+      "image": "s1b_s221.jpg"
     },
     {
       "id": "s2a",
       "line": "L2",
       "word": 0,
       "type": "ai",
-      "seed": 311,
-      "motion": "pan_right",
-      "prompt": "one single adult giant panda with clean white fur, black round ears, black eye patches, black legs and black shoulder band sitting alone beside a large antique world globe on a wooden floor of a cozy library, looking at the globe, warm lamp light, full body",
-      "negative_extra": ", two pandas, multiple animals, merged bodies",
-      "image": "s2a_s312.jpg"
+      "seed": 331,
+      "motion": "push_in",
+      "prompt": "the {C} sitting behind a wooden desk, front view, pressing one black paw firmly onto a white paper contract lying flat on the desk, a red ink pad beside it, red paw prints on the paper, cute serious expression, warm lamp light, medium shot",
+      "video_prompt": "The baby panda lifts its paw and presses it firmly down onto the paper contract, leaving a red paw print, then looks up proudly, warm lamp light, 3D animated film.",
+      "ipa_scale": 0.3,
+      "overlay": "contract",
+      "stamp_word": "빌려준",
+      "image": "s2a_s333.jpg"
     },
     {
       "id": "s2b",
       "line": "L2",
       "word": 7,
       "type": "ai",
-      "seed": 401,
+      "seed": 431,
       "motion": "push_in",
-      "prompt": "a mother giant panda with clean white fur, black round ears, black eye patches, black legs and black shoulder band gently hugging her tiny baby panda cub, tender moment, warm sunlight, bamboo garden"
+      "prompt": "a big adult giant panda mother lying in soft grass, cradling one tiny {C} against her chest with her arms, side view, only two pandas, tender moment, warm sunlight, bamboo garden, wide shot",
+      "video_prompt": "The mother panda gently hugs the tiny baby panda and nuzzles its head, the baby snuggles closer, warm sunlight, 3D animated film.",
+      "ipa_scale": 0.25,
+      "negative_extra": ", three pandas, stacked pandas, duplicate faces, extra eyes",
+      "image": "s2b_s432.jpg"
     },
     {
       "id": "s3",
       "line": "L3",
       "word": 0,
       "type": "ai",
-      "seed": 511,
       "motion": "push_in",
       "overlay": "stamp",
-      "prompt": "close-up of an old official contract document on a dark wooden desk, a red wax seal and a fountain pen beside it, dramatic window light, empty room",
-      "style": "cinematic film still, moody lighting, shallow depth of field, highly detailed, 3D render",
-      "negative_extra": ", animal, cat, dog, panda, person, hands",
-      "image": "s3_s511.jpg"
+      "image": "s3_s511.jpg",
+      "ipa": false,
+      "video_prompt": "Slow cinematic camera push in on an old contract document on a wooden desk, dust particles float in the window light, candle flame flickers softly."
     },
     {
       "id": "s4a",
@@ -127,13 +175,13 @@
       "src": "assets/real/cns_fubao_farewell_20240303_480p.webm",
       "ss": 24.0,
       "crop": [
-        195,
-        0,
-        480,
-        480
+        205,
+        110,
+        440,
+        330
       ],
       "label": "실제 영상",
-      "sub": "2024.3.3 푸바오",
+      "sub": "2024년 3월 3일 푸바오",
       "credit": "영상: China News Service (CC BY 3.0)"
     },
     {
@@ -143,10 +191,10 @@
       "type": "real_photo",
       "src": "assets/real/aibao_twins_20240115.jpg",
       "crop": [
-        250,
-        160,
-        560,
-        560
+        220,
+        240,
+        640,
+        480
       ],
       "label": "실제 사진",
       "sub": "엄마 아이바오와 쌍둥이 동생",
@@ -158,15 +206,16 @@
       "word": 0,
       "type": "real_video",
       "src": "assets/real/cns_fubao_farewell_20240303_480p.webm",
-      "ss": 28.5,
+      "ss": 28.42,
+      "max_len": 1.45,
       "crop": [
         187,
         0,
-        480,
-        480
+        440,
+        330
       ],
       "label": "실제 영상",
-      "sub": "마지막 공개일, 배웅하러 온 사람들",
+      "sub": "2024년 3월 3일 마지막 공개일,\n배웅하러 온 사람들",
       "credit": "영상: China News Service (CC BY 3.0)"
     },
     {
@@ -174,30 +223,54 @@
       "line": "L5",
       "word": 3,
       "type": "ai",
-      "seed": 611,
       "motion": "push_in",
-      "prompt": "one single large white cargo jet airplane taking off from a runway at dawn, seen from the side, pink and orange sunrise sky, cinematic wide shot",
-      "style": "cinematic film still, soft volumetric lighting, gentle color grading, highly detailed, 3D render",
-      "negative_extra": ", two airplanes, multiple airplanes",
-      "image": "s5b_s611.jpg"
+      "image": "s5b_s611.jpg",
+      "ipa": false,
+      "video_prompt": "A large white cargo jet airplane lifts off the runway and climbs into the pink and orange sunrise sky, camera follows, cinematic."
     },
     {
       "id": "s6a",
       "line": "L6",
       "word": 0,
       "type": "ai",
-      "seed": 701,
+      "seed": 711,
       "motion": "pull_out",
-      "prompt": "two fluffy young giant panda with clean white fur, black round ears, black eye patches, black legs and black shoulder band twins sitting side by side in a snowy bamboo forest, light snowfall, soft winter light, heartwarming"
+      "prompt": "two tiny baby giant panda twin cubs, each a {C}, sitting side by side and leaning on each other in a snowy bamboo forest, light snowfall, soft winter light, heartwarming, full body",
+      "video_prompt": "Two tiny baby panda twins sit side by side in the snowy bamboo forest and lean their heads against each other, snowflakes falling gently, 3D animated film.",
+      "image": "s6a_s711.jpg"
+    },
+    {
+      "id": "s6c",
+      "line": "L6",
+      "word": 5,
+      "type": "ai",
+      "seed": 1011,
+      "motion": "push_in",
+      "prompt": "close-up of two tiny baby giant panda twin cubs cheek to cheek, each a {C}, looking at the camera with big glossy eyes, snowy bamboo background, heartwarming",
+      "video_prompt": "Two tiny baby panda twins cheek to cheek blink their big eyes and nuzzle each other affectionately, snow falling softly, 3D animated film.",
+      "image": "s6c_s1011.jpg"
     },
     {
       "id": "s6b",
       "line": "L6",
-      "word": 7,
+      "word": 9,
       "type": "ai",
-      "seed": 801,
-      "motion": "pull_out",
-      "prompt": "two young giant panda with clean white fur, black round ears, black eye patches, black legs and black shoulder band twins sitting side by side on a wooden deck, seen from behind, looking up at an airplane crossing a soft pink evening sky, bittersweet mood, wide shot"
+      "seed": 811,
+      "motion": "push_in",
+      "prompt": "two tiny baby giant panda twin cubs, each a {C}, sitting side by side on a wooden deck, looking up at an airplane crossing a soft pink evening sky, bittersweet mood, full body, wide shot",
+      "video_prompt": "Two tiny baby panda twins sitting on a wooden deck look up as an airplane slowly crosses the pink evening sky, soft breeze, 3D animated film.",
+      "image": "s6b_s811.jpg"
+    },
+    {
+      "id": "s7",
+      "line": "END",
+      "word": 0,
+      "type": "ai",
+      "seed": 911,
+      "motion": "push_in",
+      "prompt": "two tiny baby giant panda twin cubs, each a {C}, sitting side by side facing the camera and each raising one paw as if waving goodbye, smiling, snowy bamboo forest, soft winter light, full body",
+      "video_prompt": "Two tiny baby panda twins facing the camera wave their raised paws goodbye, smiling, snow falling gently, 3D animated film.",
+      "image": "s7_s911.jpg"
     }
   ]
 }

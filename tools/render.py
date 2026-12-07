@@ -1,10 +1,12 @@
-"""Compose the 1080x1920 Shorts video: AI stills with 2.5D parallax, real footage frames,
-fixed top title, word-synced pop-in captions with keyword highlights, and a stamp graphic.
+"""Compose the 1080x1920 Shorts video: AI motion clips (or stills with 2.5D parallax as a fallback),
+real footage frames, fixed top title, big hook caption, word-synced pop-in captions with keyword
+highlights, a stamp graphic and an end card.
 
 Usage:
   python tools/render.py <project_dir> --plan     # writes build/cuts.json (needed by audio.py)
   python tools/render.py <project_dir>            # renders build/video.mp4 (no audio)
   python tools/render.py <project_dir> --stills   # writes a few preview frames to build/preview/
+  python tools/render.py <project_dir> --stills --at 4.8,10.7   # preview frames at given times
 """
 import argparse, json, math, subprocess
 from pathlib import Path
@@ -20,8 +22,9 @@ FONT_SUB = str(ROOT / "assets/fonts/Pretendard-ExtraBold.otf")
 FONT_TITLE = str(ROOT / "assets/fonts/BlackHanSans-Regular.ttf")
 YELLOW = (255, 217, 61)
 WHITE = (255, 255, 255)
-CAP_Y = 1250          # caption center line (keeps clear of the Shorts bottom UI)
-TAIL = 0.35           # seconds of picture after the last word
+CAP_Y = 1420          # caption center line: lower-middle of the frame (bottom edge ~1495)
+SAFE_BOTTOM = int(H * 0.85)  # nothing is drawn below this line (Shorts buttons/title area)
+TAIL = 0.2            # seconds of picture after the last word before the end card
 
 
 def ease_out(x):
@@ -37,26 +40,36 @@ def plan(proj):
     cfg = json.loads((proj / "scenes.json").read_text())
     tl = json.loads((proj / "build/timeline.json").read_text())
     lines = {l["id"]: l for l in tl["lines"]}
-    duration = round(tl["lines"][-1]["end"] + TAIL, 3)
+    end_start = round(tl["lines"][-1]["end"] + TAIL, 3)
+    ec = cfg.get("endcard")
+    duration = round(end_start + (ec["duration"] if ec else 0.0), 3)
     shots = []
     for i, s in enumerate(cfg["shots"]):
-        ln = lines[s["line"]]
-        t = 0.0 if i == 0 else (ln["start"] if s["word"] == 0 else ln["words"][s["word"]]["start"])
+        if s["line"] == "END":
+            t = end_start
+        else:
+            ln = lines[s["line"]]
+            t = 0.0 if i == 0 else (ln["start"] if s["word"] == 0 else ln["words"][s["word"]]["start"])
         shots.append({**s, "start": round(t, 3)})
     for i, s in enumerate(shots):
         s["end"] = shots[i + 1]["start"] if i + 1 < len(shots) else duration
     thuds, dings = [], []
     for s in shots:
-        if s.get("overlay") == "stamp":
+        if s.get("overlay") in ("stamp", "contract"):
             ln = lines[s["line"]]
-            # slam the stamp on the word "만" (start of "만 4살 전에")
-            k = next(j for j, w in enumerate(ln["words"]) if w["text"] == "만")
+            # slam the stamp on a word: "만" (start of "만 4살 전에") / "빌려준" for the paw print
+            key = s.get("stamp_word", "만" if s["overlay"] == "stamp" else "빌려준")
+            k = next(j for j, w in enumerate(ln["words"]) if strip_punct(w["text"]) == key)
             s["stamp_t"] = ln["words"][k]["start"]
             thuds.append(s["stamp_t"])
     hook = lines[cfg["lines"][0]["id"]]
-    k = next(j for j, w in enumerate(hook["words"]) if w["text"].startswith("정해져"))
+    key = cfg["lines"][0]["highlight"][0]
+    k = next(j for j, w in enumerate(hook["words"]) if key in w["text"])
     dings.append(hook["words"][k]["start"])
-    out = {"duration": duration, "cuts": [{"t": s["start"], "id": s["id"]} for s in shots],
+    if ec:
+        dings += [end_start, end_start + ec["question_at"]]
+    out = {"duration": duration, "end_start": end_start if ec else None,
+           "cuts": [{"t": s["start"], "id": s["id"]} for s in shots],
            "thuds": thuds, "dings": dings, "shots": shots}
     (proj / "build/cuts.json").write_text(json.dumps(out, ensure_ascii=False, indent=1))
     return cfg, tl, out
@@ -67,9 +80,28 @@ def strip_punct(s):
     return s.rstrip(".,!?")
 
 
-def caption_chunks(tl, cfg):
+def segments(word, keys, base=WHITE):
+    """Split one word into (text, color) runs, coloring every highlight substring yellow."""
+    marks = [False] * len(word)
+    for k in keys:
+        i = word.find(k)
+        while k and i >= 0:
+            for j in range(i, i + len(k)):
+                marks[j] = True
+            i = word.find(k, i + len(k))
+    runs = []
+    for ch, m in zip(word, marks):
+        col = YELLOW if m else base
+        if runs and runs[-1][1] == col:
+            runs[-1] = (runs[-1][0] + ch, col)
+        else:
+            runs.append((ch, col))
+    return runs
+
+
+def caption_chunks(tl, cfg, skip_lines=()):
     """Group words into short one-line chunks (Korean shorts style: 2-3 words, <= ~10 chars)."""
-    hl = {l["id"]: {strip_punct(h) for h in l.get("highlight", [])} for l in cfg["lines"]}
+    hl = {l["id"]: [strip_punct(h) for h in l.get("highlight", [])] for l in cfg["lines"]}
     chunks = []
 
     def split_phrase(ws):
@@ -92,6 +124,8 @@ def caption_chunks(tl, cfg):
         return [ws[a:b] for a, b in reversed(cuts)]
 
     for ln in tl["lines"]:
+        if ln["id"] in skip_lines:
+            continue
         phrases, cur = [], []
         for w in ln["words"]:
             cur.append(w)
@@ -101,8 +135,7 @@ def caption_chunks(tl, cfg):
             phrases.append(cur)
         for ph in phrases:
             for cur in split_phrase(ph):
-                chunks.append({"words": [{"text": strip_punct(x["text"]),
-                                          "hl": strip_punct(x["text"]) in hl[ln["id"]]} for x in cur],
+                chunks.append({"words": [segments(strip_punct(x["text"]), hl[ln["id"]]) for x in cur],
                                "start": cur[0]["start"], "line_end": ln["end"]})
     for i, c in enumerate(chunks):
         nxt = chunks[i + 1]["start"] if i + 1 < len(chunks) else c["line_end"] + TAIL
@@ -111,20 +144,29 @@ def caption_chunks(tl, cfg):
 
 
 def render_text_line(parts, font_path, size, stroke, shadow=True):
-    """parts: list of (text, color). Returns RGBA PIL image of the line with outline + shadow."""
+    """parts: list of words; a word is (text, color) or a list of (text, color) runs that are
+    drawn without spaces between them. Returns an RGBA PIL image with outline + shadow."""
+    words = [[p] if isinstance(p, tuple) else p for p in parts]
     font = ImageFont.truetype(font_path, size)
     space = font.getlength(" ")
-    widths = [font.getlength(t) for t, _ in parts]
-    tw = int(sum(widths) + space * (len(parts) - 1)) + stroke * 2 + 20
+    widths = [sum(font.getlength(t) for t, _ in w) for w in words]
+    tw = int(sum(widths) + space * (len(words) - 1)) + stroke * 2 + 20
     asc, desc = font.getmetrics()
     th = asc + desc + stroke * 2 + 20
     img = Image.new("RGBA", (tw, th), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    x = stroke + 10
-    for (t, col), wdt in zip(parts, widths):
-        d.text((x, stroke + 10), t, font=font, fill=col + (255,), stroke_width=stroke,
-               stroke_fill=(0, 0, 0, 255))
-        x += wdt + space
+    # two passes (all outlines, then all fills) so a run's outline never covers its neighbour
+    for outline in (True, False):
+        x = stroke + 10
+        for w in words:
+            for t, col in w:
+                if outline:
+                    d.text((x, stroke + 10), t, font=font, fill=(0, 0, 0, 255), stroke_width=stroke,
+                           stroke_fill=(0, 0, 0, 255))
+                else:
+                    d.text((x, stroke + 10), t, font=font, fill=col + (255,))
+                x += font.getlength(t)
+            x += space
     if shadow:
         sh = Image.new("RGBA", img.size, (0, 0, 0, 0))
         sh.putalpha(img.getchannel("A").filter(ImageFilter.GaussianBlur(10)).point(lambda a: a * 0.6))
@@ -217,9 +259,48 @@ class AIShot:
         return cv2.remap(self.img, u, v, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
 
 
+class AIVideoShot:
+    """An AI-generated motion clip (projects/<id>/ai_video/<shot>.mp4), upscaled to fill the frame,
+    with the same gentle push-in / pull-out zoom the stills use."""
+
+    def __init__(self, shot, path):
+        self.dur = shot["end"] - shot["start"]
+        self.motion = shot.get("motion", "push_in")
+        probe = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+                                "stream=width,height", "-of", "csv=p=0", str(path)],
+                               capture_output=True, text=True, check=True).stdout.strip().split(",")
+        w, h = int(probe[0]), int(probe[1])
+        raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-f", "rawvideo",
+                              "-pix_fmt", "rgb24", "-"], capture_output=True, check=True).stdout
+        self.frames = np.frombuffer(raw, np.uint8).reshape(-1, h, w, 3)
+        self.src_fps = shot.get("clip_fps", 24)
+        clip_dur = len(self.frames) / self.src_fps
+        # fit the clip's motion into the shot: speed up short shots (max 1.5x) and slow down long
+        # ones (min 0.6x) so the action is always seen
+        self.speed = max(0.6, min(1.5, clip_dur / max(self.dur, 1e-3)))
+        s = max(W / w, H / h) * 1.10
+        self.size = (math.ceil(w * s), math.ceil(h * s))
+
+    def frame(self, t):
+        i = min(int(t * self.speed * self.src_fps), len(self.frames) - 1)
+        img = cv2.resize(self.frames[i], self.size, interpolation=cv2.INTER_LANCZOS4)
+        blur = cv2.GaussianBlur(img, (0, 0), 1.2)
+        img = cv2.addWeighted(img, 1.5, blur, -0.5, 0)  # light unsharp mask after upscaling
+        p = ease_in_out(t / max(self.dur, 1e-3))
+        zoom = {"push_in": 1.0 + 0.08 * p, "push_in_fast": 1.0 + 0.14 * ease_out(t / max(self.dur, 1e-3)),
+                "pull_out": 1.10 - 0.08 * p}.get(self.motion, 1.0 + 0.06 * p)
+        ih, iw = img.shape[:2]
+        ch = int(min(ih, iw * H / W) / 1.10 / zoom)   # crop with the output's 9:16 aspect
+        cw = int(ch * W / H)
+        x0, y0 = (iw - cw) // 2, (ih - ch) // 2
+        return cv2.resize(img[y0:y0 + ch, x0:x0 + cw], (W, H), interpolation=cv2.INTER_LINEAR)
+
+
 class RealShot:
-    """Real footage shown in a rounded frame over a blurred copy of itself, with a label."""
-    BOX = 980
+    """Real footage shown in a wide rounded frame over a blurred copy of itself, with a label,
+    a readable description under it and the CC credit inside the frame."""
+    BW, BH = 1040, 780      # 4:3, almost the full screen width
+    TOP = 350
 
     def __init__(self, shot, proj):
         self.shot = shot
@@ -228,21 +309,28 @@ class RealShot:
         src = str(ROOT / shot["src"])
         if shot["type"] == "real_video":
             n = int(math.ceil(self.dur * FPS)) + 2
+            # if the clean (subtitle-free) part of the source is shorter than the shot, slow it down
+            avail = shot.get("max_len", self.dur)
+            speed = min(1.0, avail / self.dur)
+            vf = (f"crop={w}:{h}:{x}:{y},setpts=PTS/{speed:.4f},fps={FPS},"
+                  f"scale={self.BW}:{self.BH}:flags=lanczos,unsharp=5:5:0.7,eq=saturation=1.08:contrast=1.04")
             raw = subprocess.run(
-                ["ffmpeg", "-v", "error", "-ss", str(shot["ss"]), "-i", src, "-t", f"{self.dur + 0.2:.3f}",
-                 "-vf", f"crop={w}:{h}:{x}:{y},fps={FPS},scale={self.BOX}:{self.BOX}:flags=lanczos,"
-                        "unsharp=5:5:0.6,eq=saturation=1.08:contrast=1.04",
-                 "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, check=True).stdout
-            fr = np.frombuffer(raw, np.uint8).reshape(-1, self.BOX, self.BOX, 3)
+                ["ffmpeg", "-v", "error", "-ss", str(shot["ss"]), "-i", src, "-t", f"{avail + 0.05:.3f}",
+                 "-vf", vf, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, check=True).stdout
+            fr = np.frombuffer(raw, np.uint8).reshape(-1, self.BH, self.BW, 3)
             self.frames = [fr[min(i, len(fr) - 1)] for i in range(n)]
             self.photo = None
         else:
             im = np.asarray(Image.open(src).convert("RGB"))[y:y + h, x:x + w]
-            self.photo = cv2.resize(im, (int(self.BOX * 1.12), int(self.BOX * 1.12)), interpolation=cv2.INTER_LANCZOS4)
-        self.mask = rounded_mask(self.BOX, self.BOX, 36)
+            self.photo = cv2.resize(im, (int(self.BW * 1.12), int(self.BH * 1.12)), interpolation=cv2.INTER_LANCZOS4)
+        self.mask = rounded_mask(self.BW, self.BH, 36)
         self.label = self._label(shot["label"])
-        self.sub = render_text_line([(shot["sub"], WHITE)], FONT_SUB, 44, 6)
-        self.credit = render_text_line([(shot["credit"], (230, 230, 230))], FONT_SUB, 24, 3, shadow=False)
+        subs = [render_text_line([(s, WHITE)], FONT_CAP, 56, 8) for s in shot["sub"].split("\n")]
+        self.sub = Image.new("RGBA", (max(s.width for s in subs), sum(s.height - 22 for s in subs) + 22), (0, 0, 0, 0))
+        yy = 0
+        for s in subs:
+            self.sub.alpha_composite(s, ((self.sub.width - s.width) // 2, yy)); yy += s.height - 22
+        self.credit = render_text_line([(shot["credit"], (235, 235, 235))], FONT_SUB, 26, 3, shadow=False)
 
     @staticmethod
     def _label(text):
@@ -260,21 +348,21 @@ class RealShot:
             p = ease_in_out(t / max(self.dur, 1e-3))
             s = 1.0 + 0.10 * p
             ph = self.photo
-            c = ph.shape[0] / 2
-            half = self.BOX / (2 * s * 1.12) * 1.12
-            crop = ph[int(c - half):int(c + half), int(c - half):int(c + half)]
-            fg = cv2.resize(crop, (self.BOX, self.BOX), interpolation=cv2.INTER_LINEAR)
+            cy, cx = ph.shape[0] / 2, ph.shape[1] / 2
+            hh, hw = self.BH / (2 * s), self.BW / (2 * s)
+            crop = ph[int(cy - hh):int(cy + hh), int(cx - hw):int(cx + hw)]
+            fg = cv2.resize(crop, (self.BW, self.BH), interpolation=cv2.INTER_LINEAR)
         else:
             fg = self.frames[min(int(t * FPS), len(self.frames) - 1)]
         bg = cover(fg, W // 4, H // 4)
         bg = cv2.GaussianBlur(bg, (0, 0), 9)
         bg = cv2.resize(bg, (W, H), interpolation=cv2.INTER_LINEAR)
-        bg = (bg.astype(np.float32) * 0.45).astype(np.uint8)
-        top = 380
-        x0 = (W - self.BOX) // 2
+        bg = (bg.astype(np.float32) * 0.42).astype(np.uint8)
+        top = self.TOP
+        x0 = (W - self.BW) // 2
         fg_rgba = np.dstack([fg, self.mask])
         # shadow under the frame
-        sh = np.zeros((self.BOX + 80, self.BOX + 80, 4), np.uint8)
+        sh = np.zeros((self.BH + 80, self.BW + 80, 4), np.uint8)
         sh[40:-40, 40:-40, 3] = (self.mask * 0.6).astype(np.uint8)
         sh[..., 3] = cv2.GaussianBlur(sh[..., 3], (0, 0), 18)
         alpha_over(bg, sh, x0 - 40, top - 20)
@@ -282,9 +370,9 @@ class RealShot:
         # label pops in during the first 0.2 s
         k = ease_out(min(1, t / 0.2))
         lab = scaled(self.label, 0.7 + 0.3 * k)
-        alpha_over(bg, lab, x0 + 26, top + 26)
-        alpha_over(bg, self.credit, x0 + self.BOX - self.credit.width - 16, top + self.BOX - self.credit.height - 10)
-        alpha_over(bg, self.sub, (W - self.sub.width) // 2, top + self.BOX + 14)
+        alpha_over(bg, lab, x0 + 24, top + 24)
+        alpha_over(bg, self.credit, x0 + self.BW - self.credit.width - 14, top + self.BH - self.credit.height - 8)
+        alpha_over(bg, self.sub, (W - self.sub.width) // 2, top + self.BH + 6)
         return bg
 
 
@@ -310,6 +398,42 @@ def stamp_img():
     return Image.fromarray(a).rotate(-8, expand=True, resample=Image.BICUBIC)
 
 
+def paw_img(size=260, color=(214, 30, 36)):
+    """A red panda paw print, like an ink stamp."""
+    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    c = color + (235,)
+    u = size / 100
+    d.ellipse([22 * u, 44 * u, 78 * u, 92 * u], fill=c)            # main pad
+    for cx, cy in ((16, 36), (36, 16), (64, 16), (84, 36)):       # toes
+        d.ellipse([(cx - 10) * u, (cy - 12) * u, (cx + 10) * u, (cy + 12) * u], fill=c)
+    a = np.asarray(img).copy()
+    rng = np.random.default_rng(5)
+    holes = rng.random(a.shape[:2]) < 0.05
+    a[..., 3][holes] = (a[..., 3][holes] * 0.45).astype(np.uint8)
+    return Image.fromarray(a).rotate(12, expand=True, resample=Image.BICUBIC)
+
+
+def contract_img():
+    """A paper rental contract card with a signature box where the paw print lands."""
+    w, h = 760, 520
+    img = Image.new("RGBA", (w + 24, h + 24), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle([14, 18, w + 14, h + 18], 18, fill=(0, 0, 0, 90))        # soft shadow
+    d.rounded_rectangle([4, 4, w + 4, h + 4], 18, fill=(252, 247, 236, 255))
+    d.rounded_rectangle([22, 22, w - 14, h - 14], 10, outline=(150, 120, 80, 255), width=3)
+    ft = ImageFont.truetype(FONT_TITLE, 82)
+    d.text((w / 2 + 4, 104), "판다 대여 계약서", font=ft, fill=(40, 32, 26, 255), anchor="mm")
+    for i, ln in enumerate((0.86, 0.72, 0.80)):                                  # body text lines
+        y = 186 + i * 46
+        d.rounded_rectangle([70, y, 70 + int((w - 140) * ln), y + 16], 8, fill=(196, 186, 170, 255))
+    fs = ImageFont.truetype(FONT_SUB, 40)
+    d.text((80, 400), "서명", font=fs, fill=(90, 74, 60, 255), anchor="lm")
+    d.line([170, 424, 430, 424], fill=(120, 100, 80, 255), width=3)
+    d.rounded_rectangle([w - 260, 300, w - 50, h - 40], 12, outline=(214, 30, 36, 200), width=4)
+    return img
+
+
 def title_img(lines):
     a = render_text_line([(lines[0], WHITE)], FONT_TITLE, 88, 9)
     b = render_text_line([(lines[1], YELLOW)], FONT_TITLE, 104, 10)
@@ -318,6 +442,41 @@ def title_img(lines):
     img.alpha_composite(a, ((w - a.width) // 2, 0))
     img.alpha_composite(b, ((w - b.width) // 2, a.height - 30))
     return img
+
+
+def stack(imgs, overlap=24):
+    w = max(i.width for i in imgs)
+    out = Image.new("RGBA", (w, sum(i.height - overlap for i in imgs) + overlap), (0, 0, 0, 0))
+    y = 0
+    for i in imgs:
+        out.alpha_composite(i, ((w - i.width) // 2, y)); y += i.height - overlap
+    return out
+
+
+def hook_lines(cfg):
+    """Big 3-line hook caption; returns per-line images (animated in one after another)."""
+    keys = cfg["lines"][0].get("highlight", [])
+    out = []
+    for text, size, *_ in cfg["hook"]["lines"]:
+        words = [segments(w, keys) for w in text.split()]
+        out.append(fit_width(render_text_line(words, FONT_CAP, size, max(9, size // 9)), 980))
+    return out
+
+
+def endcard_imgs(cfg):
+    ec = cfg["endcard"]
+    date = stack([render_text_line([(t, YELLOW if hl else WHITE)], FONT_CAP, 120 if hl else 78, 12 if hl else 9)
+                  for t, hl in ec["date_text"]], overlap=30)
+    q = ec["question"]
+    qimgs = [render_text_line([(t, YELLOW if i == len(q) - 1 else WHITE)], FONT_CAP, 62, 8) for i, t in enumerate(q)]
+    return date, fit_width(stack(qimgs, overlap=22), 1000)
+
+
+def bottom_gradient(y0, y1):
+    g = np.zeros((y1 - y0, W, 4), np.uint8)
+    a = np.clip(np.linspace(0, 1, y1 - y0) * 1.6, 0, 1) * 150
+    g[..., 3] = a[:, None].astype(np.uint8)
+    return g
 
 
 def top_gradient():
@@ -359,6 +518,7 @@ def main():
     ap.add_argument("project")
     ap.add_argument("--plan", action="store_true")
     ap.add_argument("--stills", action="store_true")
+    ap.add_argument("--at", default="", help="with --stills: comma-separated times in seconds")
     args = ap.parse_args()
     proj = Path(args.project).resolve()
     cfg, tl, pl = plan(proj)
@@ -369,26 +529,43 @@ def main():
     depth_fn = get_depth_fn(proj)
     sources = []
     for s in pl["shots"]:
-        if s["type"] == "ai":
+        clip = proj / "ai_video" / f"{s['id']}.mp4"
+        if s["type"] == "ai" and clip.exists():
+            sources.append(AIVideoShot(s, clip))
+        elif s["type"] == "ai":
             s["image"] = s.get("image") or f"{s['id']}_s{s['seed']}.jpg"
+            print(f"note: no motion clip for {s['id']}, using the still with parallax")
             sources.append(AIShot(s, proj, depth_fn))
         else:
             sources.append(RealShot(s, proj))
 
-    chunks = caption_chunks(tl, cfg)
+    hook_id = cfg["lines"][0]["id"] if cfg.get("hook") else None
+    chunks = caption_chunks(tl, cfg, skip_lines=(hook_id,) if hook_id else ())
     for c in chunks:
-        c["img"] = fit_width(render_text_line(
-            [(w["text"], YELLOW if w["hl"] else WHITE) for w in c["words"]], FONT_CAP, 92, 11), 900)
+        c["img"] = fit_width(render_text_line(c["words"], FONT_CAP, 92, 11), 900)
+    hook = hook_lines(cfg) if hook_id else []
+    hook_end = next(l["end"] for l in tl["lines"] if l["id"] == hook_id) + 0.05 if hook_id else 0
+    hook_h = sum(i.height - 24 for i in hook) + 24 if hook else 0
+    hook_top = min(1180 - hook_h // 2, SAFE_BOTTOM - hook_h)
+    ec_date, ec_q = endcard_imgs(cfg) if cfg.get("endcard") else (None, None)
+    if ec_date is not None:
+        q_top = SAFE_BOTTOM - ec_q.height - 6
+        date_top = q_top - ec_date.height + 10
+        ec_grad = bottom_gradient(date_top - 160, SAFE_BOTTOM)
     title = title_img(cfg["title"])
     grad = top_gradient()
     vig = vignette()
     stamp = stamp_img()
+    contract, paw = contract_img(), paw_img()
 
     n_frames = int(round(pl["duration"] * FPS))
     if args.stills:
         outdir = proj / "build" / "preview"; outdir.mkdir(exist_ok=True)
         picks = [int((s["start"] + min(1.0, (s["end"] - s["start"]) * 0.6)) * FPS) for s in pl["shots"]]
-        frames_iter = picks
+        picks += [int(0.5 * FPS), int(pl["duration"] * FPS) - 2]  # hook and end card
+        if args.at:
+            picks = [int(float(x) * FPS) for x in args.at.split(",")]
+        frames_iter = sorted(set(picks))
     else:
         frames_iter = range(n_frames)
         enc = subprocess.Popen(
@@ -411,8 +588,20 @@ def main():
             ch, cw = int(H / s), int(W / s)
             y0, x0 = (H - ch) // 2, (W - cw) // 2
             frame = cv2.resize(frame[y0:y0 + ch, x0:x0 + cw], (W, H), interpolation=cv2.INTER_LINEAR)
+        # rental contract card slides up onto the desk, then the paw print slams onto it
+        if shot.get("overlay") == "contract":
+            ut = min(1, lt / 0.25)
+            cx, cy = (W - contract.width) // 2, 860 + int(260 * (1 - ease_out(ut)))
+            alpha_over(frame, contract, cx, cy)
+            if t >= shot["stamp_t"]:
+                st = t - shot["stamp_t"]
+                im = scaled(paw, 1.0 + 0.9 * (1 - ease_out(min(1, st / 0.12))))
+                alpha_over(frame, im, cx + contract.width - 175 - im.width // 2,
+                           cy + 410 - im.height // 2)
+                if 0.08 < st < 0.22:
+                    frame = np.roll(frame, int(8 * math.sin(st * 120)), axis=1)
         # stamp overlay
-        if shot.get("stamp_t") is not None and t >= shot["stamp_t"]:
+        if shot.get("overlay") == "stamp" and t >= shot["stamp_t"]:
             st = t - shot["stamp_t"]
             sc = 1.0 + 0.7 * (1 - ease_out(min(1, st / 0.14)))
             im = scaled(stamp, sc)
@@ -427,6 +616,16 @@ def main():
         # top title (fixed)
         alpha_over(frame, grad, 0, 0)
         alpha_over(frame, title, (W - title.width) // 2, 150)
+        # hook: the whole first sentence, big, fully on screen within ~0.4 s
+        if hook and t < hook_end:
+            y = hook_top
+            for j, im0 in enumerate(hook):
+                ct = t - 0.12 * j
+                if ct >= 0:
+                    s = 0.80 + 0.20 * ease_out(min(1, ct / 0.12)) + 0.04 * math.sin(min(1, ct / 0.22) * math.pi)
+                    im = scaled(im0, s)
+                    alpha_over(frame, im, (W - im.width) // 2, y + (im0.height - im.height) // 2)
+                y += im0.height - 24
         # caption
         cur = [c for c in chunks if c["start"] <= t < c["end"]]
         if cur:
@@ -435,6 +634,18 @@ def main():
             s = 0.86 + 0.14 * ease_out(min(1, ct / 0.09)) + 0.03 * math.sin(min(1, ct / 0.18) * math.pi)
             im = scaled(c["img"], s)
             alpha_over(frame, im, (W - im.width) // 2, CAP_Y - im.height // 2)
+        # end card: date first, then the comment question
+        if ec_date is not None and t >= pl["end_start"]:
+            et = t - pl["end_start"]
+            alpha_over(frame, ec_grad, 0, date_top - 160)
+            s = 0.80 + 0.20 * ease_out(min(1, et / 0.12))
+            im = scaled(ec_date, s)
+            alpha_over(frame, im, (W - im.width) // 2, date_top + (ec_date.height - im.height) // 2)
+            qt = et - cfg["endcard"]["question_at"]
+            if qt >= 0:
+                s = 0.85 + 0.15 * ease_out(min(1, qt / 0.12))
+                im = scaled(ec_q, s)
+                alpha_over(frame, im, (W - im.width) // 2, q_top + (ec_q.height - im.height) // 2)
         if args.stills:
             Image.fromarray(frame).save(proj / "build" / "preview" / f"f{fi:04d}_{shot['id']}.jpg", quality=88)
         else:

@@ -9,3 +9,5 @@ transformers
 accelerate
 safetensors
 huggingface_hub
+sentencepiece
+protobuf
