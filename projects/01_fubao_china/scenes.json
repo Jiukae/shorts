@@ -115,7 +115,11 @@
       "motion": "push_in_fast",
       "image": "s1a_s101.jpg",
       "ipa": false,
-      "video_prompt": "The adorable baby panda slowly blinks its big glossy eyes and tilts its head slightly to the side, bamboo leaves sway gently in the background, soft light, 3D animated film."
+      "video_prompt": "The adorable baby panda slowly blinks its big glossy eyes and tilts its head slightly to the side, bamboo leaves sway gently in the background, soft light, 3D animated film.",
+      "clip_range": [
+        0,
+        26
+      ]
     },
     {
       "id": "s1b",

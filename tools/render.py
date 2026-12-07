@@ -273,6 +273,9 @@ class AIVideoShot:
         raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-f", "rawvideo",
                               "-pix_fmt", "rgb24", "-"], capture_output=True, check=True).stdout
         self.frames = np.frombuffer(raw, np.uint8).reshape(-1, h, w, 3)
+        if shot.get("clip_range"):  # keep only the clean part of a generated clip: [first, last) frame
+            a, b = shot["clip_range"]
+            self.frames = self.frames[a:b]
         self.src_fps = shot.get("clip_fps", 24)
         clip_dur = len(self.frames) / self.src_fps
         # fit the clip's motion into the shot: speed up short shots (max 1.5x) and slow down long
@@ -590,14 +593,18 @@ def main():
             frame = cv2.resize(frame[y0:y0 + ch, x0:x0 + cw], (W, H), interpolation=cv2.INTER_LINEAR)
         # rental contract card slides up onto the desk, then the paw print slams onto it
         if shot.get("overlay") == "contract":
+            # card in front of the panda's chest (below its face, above the captions)
+            cs = shot.get("contract_scale", 0.66)
+            card, pw = scaled(contract, cs), scaled(paw, cs)
             ut = min(1, lt / 0.25)
-            cx, cy = (W - contract.width) // 2, 860 + int(260 * (1 - ease_out(ut)))
-            alpha_over(frame, contract, cx, cy)
+            cx = (W - card.width) // 2
+            cy = shot.get("contract_top", 985) + int(300 * (1 - ease_out(ut)))
+            alpha_over(frame, card, cx, cy)
             if t >= shot["stamp_t"]:
                 st = t - shot["stamp_t"]
-                im = scaled(paw, 1.0 + 0.9 * (1 - ease_out(min(1, st / 0.12))))
-                alpha_over(frame, im, cx + contract.width - 175 - im.width // 2,
-                           cy + 410 - im.height // 2)
+                im = scaled(pw, 1.0 + 0.9 * (1 - ease_out(min(1, st / 0.12))))
+                alpha_over(frame, im, cx + int((contract.width - 175) * cs) - im.width // 2,
+                           cy + int(410 * cs) - im.height // 2)
                 if 0.08 < st < 0.22:
                     frame = np.roll(frame, int(8 * math.sin(st * 120)), axis=1)
         # stamp overlay
