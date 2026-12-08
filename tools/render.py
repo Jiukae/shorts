@@ -636,7 +636,7 @@ def main():
         ec_tops, y = [], SAFE_BOTTOM - 40 - sum(i.height - 26 for i in ec_imgs) - 26
         for im in ec_imgs:
             ec_tops.append(y); y += im.height - 26
-        ec_grad = bottom_gradient(ec_tops[0] - 220, SAFE_BOTTOM)
+        ec_grad = bottom_gradient(ec_tops[0] - 220, H)  # run to the frame edge: no visible band
     if ec_date is not None:
         q_top = SAFE_BOTTOM - ec_q.height - 6
         date_top = q_top - ec_date.height + 10
