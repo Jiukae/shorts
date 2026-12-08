@@ -15,3 +15,6 @@
 | 파일 | 원본 | 저작자 | 라이선스 |
 |---|---|---|---|
 | chimborazo_lavoie_pd.jpg | [File:Chimborazo volcan.JPG](https://commons.wikimedia.org/wiki/File:Chimborazo_volcan.JPG) (1920px) | Philippe Lavoie | 퍼블릭 도메인 |
+
+## assets/icons/
+- `subscribe.png`, `like.png`: `tools/make_icons.js`로 렌더링. "구독" 글자는 Pretendard Black(SIL OFL 1.1), 👍 모양은 Material Design Icons by Pictogrammers "thumb-up" (Apache 2.0).

@@ -529,13 +529,28 @@ def hook_lines(cfg):
     return out
 
 
+ICON_SCALE = {"subscribe": 0.6, "like": 0.42}   # assets/icons/*.png (tools/make_icons.js) -> on screen
+ICON_GAP = 6
+
+
 def endcard_stage_imgs(cfg):
-    """New-style end card: [{"at": s, "text": ..., "size": px, "highlight": [...]}, ...]."""
+    """New-style end card: [{"at": s, "text": ..., "size": px, "highlight": [...], "icon": name}, ...].
+    Returns one (text image, icon image or None) row per stage; a row with its icon fits in 1000 px."""
     out = []
     for st in cfg["endcard"]["stages"]:
         words = [segments(w, st.get("highlight", [])) for w in st["text"].split()]
         size = st.get("size", 100)
-        out.append(fit_width(render_text_line(words, FONT_CAP, size, max(9, size // 9)), 1000))
+        txt = render_text_line(words, FONT_CAP, size, max(9, size // 9))
+        icon = None
+        if st.get("icon"):
+            icon = scaled(Image.open(ROOT / "assets/icons" / f"{st['icon']}.png").convert("RGBA"),
+                          ICON_SCALE.get(st["icon"], 0.4))
+        row_w = txt.width + (ICON_GAP + icon.width if icon else 0)
+        if row_w > 1000:
+            r = 1000 / row_w
+            txt = txt.resize((int(txt.width * r), int(txt.height * r)), Image.LANCZOS)
+            icon = icon.resize((int(icon.width * r), int(icon.height * r)), Image.LANCZOS) if icon else None
+        out.append((txt, icon))
     return out
 
 
@@ -633,9 +648,10 @@ def main():
     ec_date, ec_q = endcard_imgs(cfg) if cfg.get("endcard") and not staged else (None, None)
     if staged:
         ec_imgs = endcard_stage_imgs(cfg)
-        ec_tops, y = [], SAFE_BOTTOM - 40 - sum(i.height - 26 for i in ec_imgs) - 26
-        for im in ec_imgs:
-            ec_tops.append(y); y += im.height - 26
+        ec_rows = [max(t.height, i.height if i else 0) for t, i in ec_imgs]
+        ec_tops, y = [], SAFE_BOTTOM - 40 - sum(h - 26 for h in ec_rows) - 26
+        for h in ec_rows:
+            ec_tops.append(y); y += h - 26
         ec_grad = bottom_gradient(ec_tops[0] - 220, H)  # run to the frame edge: no visible band
     if ec_date is not None:
         q_top = SAFE_BOTTOM - ec_q.height - 6
@@ -733,12 +749,24 @@ def main():
         if staged and t >= pl["end_start"]:
             et = t - pl["end_start"]
             alpha_over(frame, ec_grad, 0, ec_tops[0] - 220)
-            for st, im0, top in zip(cfg["endcard"]["stages"], ec_imgs, ec_tops):
+            for st, (txt0, icon0), top, rh in zip(cfg["endcard"]["stages"], ec_imgs, ec_tops, ec_rows):
                 k = et - st["at"]
-                if k >= 0:
-                    s = 0.78 + 0.22 * ease_out(min(1, k / 0.12)) + 0.04 * math.sin(min(1, k / 0.24) * math.pi)
-                    im = scaled(im0, s)
-                    alpha_over(frame, im, (W - im.width) // 2, top + (im0.height - im.height) // 2)
+                if k < 0:
+                    continue
+                x0 = (W - txt0.width - (ICON_GAP + icon0.width if icon0 else 0)) // 2
+                cy = top + rh // 2
+                s = 0.78 + 0.22 * ease_out(min(1, k / 0.12)) + 0.04 * math.sin(min(1, k / 0.24) * math.pi)
+                im = scaled(txt0, s)
+                alpha_over(frame, im, x0 + (txt0.width - im.width) // 2, cy - im.height // 2)
+                ki = k - 0.12  # the icon pops in just after its line, overshoots, then gets a "tap"
+                if icon0 is not None and ki >= 0:
+                    s = 0.4 + 0.6 * ease_out(min(1, ki / 0.16)) + 0.16 * math.sin(min(1, ki / 0.3) * math.pi)
+                    kt = ki - 0.45
+                    if 0 <= kt < 0.24:
+                        s *= 1 - 0.14 * math.sin(kt / 0.24 * math.pi)
+                    im = scaled(icon0, s)
+                    ix = x0 + txt0.width + ICON_GAP
+                    alpha_over(frame, im, ix + (icon0.width - im.width) // 2, cy - im.height // 2)
         if ec_date is not None and t >= pl["end_start"]:
             et = t - pl["end_start"]
             alpha_over(frame, ec_grad, 0, date_top - 160)
