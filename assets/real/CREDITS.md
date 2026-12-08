@@ -9,3 +9,9 @@
 | fubao_tree_20230624.jpg | File:Everland Panda Fubao.jpg (1280px) | 악준동 | CC BY-SA 4.0 |
 
 영상에 쓸 때는 설명란에 저작자와 라이선스를 표기해야 합니다. CC BY-SA 자료를 쓰면 2차 저작물에도 같은 라이선스 조건이 붙을 수 있어 v1에는 넣지 않았습니다.
+
+## #02 하늘에 가장 가까운 산
+
+| 파일 | 원본 | 저작자 | 라이선스 |
+|---|---|---|---|
+| chimborazo_lavoie_pd.jpg | [File:Chimborazo volcan.JPG](https://commons.wikimedia.org/wiki/File:Chimborazo_volcan.JPG) (1920px) | Philippe Lavoie | 퍼블릭 도메인 |
