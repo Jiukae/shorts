@@ -62,11 +62,25 @@ def plan(proj):
             k = next(j for j, w in enumerate(ln["words"]) if strip_punct(w["text"]) == key)
             s["stamp_t"] = ln["words"][k]["start"]
             thuds.append(s["stamp_t"])
+    for s in shots:
+        # "events": {name: word} -> seconds from the shot start, used by diagrams / photo pins;
+        # "sfx": {name: "thud"|"ding"} adds a sound on that event
+        if s.get("events") and s["line"] in lines:
+            ws = lines[s["line"]]["words"]
+            s["event_t"] = {}
+            for name, key in s["events"].items():
+                w = next(w for w in ws if strip_punct(w["text"]).startswith(key) or key in w["text"])
+                s["event_t"][name] = round(w["start"] - s["start"], 3)
+                kind = s.get("sfx", {}).get(name)
+                if kind:
+                    (thuds if kind == "thud" else dings).append(w["start"])
     hook = lines[cfg["lines"][0]["id"]]
     key = cfg["lines"][0]["highlight"][0]
     k = next(j for j, w in enumerate(hook["words"]) if key in w["text"])
     dings.append(hook["words"][k]["start"])
-    if ec:
+    if ec and "stages" in ec:
+        dings += [end_start + st["at"] for st in ec["stages"]]
+    elif ec:
         dings += [end_start, end_start + ec["question_at"]]
     out = {"duration": duration, "end_start": end_start if ec else None,
            "cuts": [{"t": s["start"], "id": s["id"]} for s in shots],
@@ -102,6 +116,12 @@ def segments(word, keys, base=WHITE):
 def caption_chunks(tl, cfg, skip_lines=()):
     """Group words into short one-line chunks (Korean shorts style: 2-3 words, <= ~10 chars)."""
     hl = {l["id"]: [strip_punct(h) for h in l.get("highlight", [])] for l in cfg["lines"]}
+    rep = cfg.get("caption_replace", {})
+
+    def shown(text):
+        for a, b in rep.items():
+            text = text.replace(a, b)
+        return text
     chunks = []
 
     def split_phrase(ws):
@@ -135,7 +155,7 @@ def caption_chunks(tl, cfg, skip_lines=()):
             phrases.append(cur)
         for ph in phrases:
             for cur in split_phrase(ph):
-                chunks.append({"words": [segments(strip_punct(x["text"]), hl[ln["id"]]) for x in cur],
+                chunks.append({"words": [segments(shown(strip_punct(x["text"])), hl[ln["id"]]) for x in cur],
                                "start": cur[0]["start"], "line_end": ln["end"]})
     for i, c in enumerate(chunks):
         nxt = chunks[i + 1]["start"] if i + 1 < len(chunks) else c["line_end"] + TAIL
@@ -334,6 +354,30 @@ class RealShot:
         for s in subs:
             self.sub.alpha_composite(s, ((self.sub.width - s.width) // 2, yy)); yy += s.height - 22
         self.credit = render_text_line([(shot["credit"], (235, 235, 235))], FONT_SUB, 26, 3, shadow=False)
+        self.pin = shot.get("pin")
+        if self.pin:
+            self.pin_img = self._pin_img()
+            self.pin_label = self._pill(self.pin["label"])
+            self.pin_t = shot.get("event_t", {}).get("pin", 0.3)
+
+    @staticmethod
+    def _pin_img():
+        img = Image.new("RGBA", (76, 108), (0, 0, 0, 0))
+        d = ImageDraw.Draw(img)
+        d.polygon([(10, 46), (38, 104), (66, 46)], fill=(255, 217, 61, 255), outline=(20, 20, 20, 255), width=4)
+        d.ellipse([6, 6, 70, 70], fill=(255, 217, 61, 255), outline=(20, 20, 20, 255), width=4)
+        d.ellipse([26, 26, 50, 50], fill=(30, 30, 30, 255))
+        return img
+
+    @staticmethod
+    def _pill(text):
+        font = ImageFont.truetype(FONT_CAP, 44)
+        tw = int(font.getlength(text))
+        img = Image.new("RGBA", (tw + 60, 72), (0, 0, 0, 0))
+        d = ImageDraw.Draw(img)
+        d.rounded_rectangle([0, 0, tw + 59, 71], 36, fill=(255, 217, 61, 250))
+        d.text((30, 9), text, font=font, fill=(24, 24, 28, 255))
+        return img
 
     @staticmethod
     def _label(text):
@@ -347,6 +391,7 @@ class RealShot:
         return img
 
     def frame(self, t):
+        pin_xy = None
         if self.photo is not None:
             p = ease_in_out(t / max(self.dur, 1e-3))
             s = 1.0 + 0.10 * p
@@ -355,6 +400,11 @@ class RealShot:
             hh, hw = self.BH / (2 * s), self.BW / (2 * s)
             crop = ph[int(cy - hh):int(cy + hh), int(cx - hw):int(cx + hw)]
             fg = cv2.resize(crop, (self.BW, self.BH), interpolation=cv2.INTER_LINEAR)
+            if self.pin:
+                x, y, w, h = self.shot["crop"]
+                px = (self.pin["x"] - x) * ph.shape[1] / w
+                py = (self.pin["y"] - y) * ph.shape[0] / h
+                pin_xy = ((px - (cx - hw)) * self.BW / (2 * hw), (py - (cy - hh)) * self.BH / (2 * hh))
         else:
             fg = self.frames[min(int(t * FPS), len(self.frames) - 1)]
         bg = cover(fg, W // 4, H // 4)
@@ -376,6 +426,19 @@ class RealShot:
         alpha_over(bg, lab, x0 + 24, top + 24)
         alpha_over(bg, self.credit, x0 + self.BW - self.credit.width - 14, top + self.BH - self.credit.height - 8)
         alpha_over(bg, self.sub, (W - self.sub.width) // 2, top + self.BH + 6)
+        if pin_xy is not None and t >= self.pin_t:
+            k = t - self.pin_t
+            drop = 1 - ease_out(min(1, k / 0.22))
+            bounce = 10 * math.sin(min(1, max(0, k - 0.22) / 0.18) * math.pi) if k > 0.22 else 0
+            tipx, tipy = x0 + pin_xy[0], top + pin_xy[1]
+            if k > 0.22:  # ring pulse at the tip
+                r = int(12 + 46 * ((k - 0.22) % 0.9 / 0.9))
+                cv2.circle(bg, (int(tipx), int(tipy)), r, (255, 217, 61), 4, cv2.LINE_AA)
+            pi = self.pin_img
+            alpha_over(bg, pi, int(tipx - pi.width / 2), int(tipy - pi.height - 140 * drop + bounce * -1))
+            if k > 0.2:
+                lab = scaled(self.pin_label, 0.7 + 0.3 * ease_out(min(1, (k - 0.2) / 0.15)))
+                alpha_over(bg, lab, int(tipx - lab.width / 2), int(tipy - pi.height - lab.height - 6))
         return bg
 
 
@@ -438,8 +501,8 @@ def contract_img():
 
 
 def title_img(lines):
-    a = render_text_line([(lines[0], WHITE)], FONT_TITLE, 88, 9)
-    b = render_text_line([(lines[1], YELLOW)], FONT_TITLE, 104, 10)
+    a = fit_width(render_text_line([(lines[0], WHITE)], FONT_TITLE, 88, 9), 1000)
+    b = fit_width(render_text_line([(lines[1], YELLOW)], FONT_TITLE, 104, 10), 1000)
     w = max(a.width, b.width)
     img = Image.new("RGBA", (w, a.height + b.height - 30), (0, 0, 0, 0))
     img.alpha_composite(a, ((w - a.width) // 2, 0))
@@ -463,6 +526,16 @@ def hook_lines(cfg):
     for text, size, *_ in cfg["hook"]["lines"]:
         words = [segments(w, keys) for w in text.split()]
         out.append(fit_width(render_text_line(words, FONT_CAP, size, max(9, size // 9)), 980))
+    return out
+
+
+def endcard_stage_imgs(cfg):
+    """New-style end card: [{"at": s, "text": ..., "size": px, "highlight": [...]}, ...]."""
+    out = []
+    for st in cfg["endcard"]["stages"]:
+        words = [segments(w, st.get("highlight", [])) for w in st["text"].split()]
+        size = st.get("size", 100)
+        out.append(fit_width(render_text_line(words, FONT_CAP, size, max(9, size // 9)), 1000))
     return out
 
 
@@ -533,8 +606,14 @@ def main():
     sources = []
     for s in pl["shots"]:
         clip = proj / "ai_video" / f"{s['id']}.mp4"
-        if s["type"] == "ai" and clip.exists():
+        if s["type"] == "diagram":
+            from diagrams import DiagramShot
+            sources.append(DiagramShot(s))
+        elif s["type"] == "ai" and clip.exists():
             sources.append(AIVideoShot(s, clip))
+        elif s["type"] == "ai" and not (proj / "ai_images" / (s.get("image") or f"{s['id']}_s{s['seed']}.jpg")).exists():
+            print(f"note: no keyframe for {s['id']} yet, using a placeholder")
+            sources.append(type("Placeholder", (), {"frame": lambda self, t: np.full((H, W, 3), 40, np.uint8)})())
         elif s["type"] == "ai":
             s["image"] = s.get("image") or f"{s['id']}_s{s['seed']}.jpg"
             print(f"note: no motion clip for {s['id']}, using the still with parallax")
@@ -550,7 +629,14 @@ def main():
     hook_end = next(l["end"] for l in tl["lines"] if l["id"] == hook_id) + 0.05 if hook_id else 0
     hook_h = sum(i.height - 24 for i in hook) + 24 if hook else 0
     hook_top = min(1180 - hook_h // 2, SAFE_BOTTOM - hook_h)
-    ec_date, ec_q = endcard_imgs(cfg) if cfg.get("endcard") else (None, None)
+    staged = bool(cfg.get("endcard") and "stages" in cfg["endcard"])
+    ec_date, ec_q = endcard_imgs(cfg) if cfg.get("endcard") and not staged else (None, None)
+    if staged:
+        ec_imgs = endcard_stage_imgs(cfg)
+        ec_tops, y = [], SAFE_BOTTOM - 40 - sum(i.height - 26 for i in ec_imgs) - 26
+        for im in ec_imgs:
+            ec_tops.append(y); y += im.height - 26
+        ec_grad = bottom_gradient(ec_tops[0] - 220, SAFE_BOTTOM)
     if ec_date is not None:
         q_top = SAFE_BOTTOM - ec_q.height - 6
         date_top = q_top - ec_date.height + 10
@@ -644,6 +730,15 @@ def main():
             im = scaled(c["img"], s)
             alpha_over(frame, im, (W - im.width) // 2, CAP_Y - im.height // 2)
         # end card: date first, then the comment question
+        if staged and t >= pl["end_start"]:
+            et = t - pl["end_start"]
+            alpha_over(frame, ec_grad, 0, ec_tops[0] - 220)
+            for st, im0, top in zip(cfg["endcard"]["stages"], ec_imgs, ec_tops):
+                k = et - st["at"]
+                if k >= 0:
+                    s = 0.78 + 0.22 * ease_out(min(1, k / 0.12)) + 0.04 * math.sin(min(1, k / 0.24) * math.pi)
+                    im = scaled(im0, s)
+                    alpha_over(frame, im, (W - im.width) // 2, top + (im0.height - im.height) // 2)
         if ec_date is not None and t >= pl["end_start"]:
             et = t - pl["end_start"]
             alpha_over(frame, ec_grad, 0, date_top - 160)

@@ -1,0 +1,267 @@
+{
+  "title": [
+    "하늘에 가장 가까운 산은",
+    "어디일까?"
+  ],
+  "voice": {
+    "name": "ko-KR-InJoonNeural",
+    "rate": "+20%",
+    "pitch": "-2Hz",
+    "gap_sec": 0.1
+  },
+  "ai_style": "cinematic photo, dramatic natural light, highly detailed, 8k",
+  "ai_negative": "text, letters, words, watermark, logo, signature, people, person, hiker, deformed, blurry, oversaturated, lowres, frame, border",
+  "caption_replace": {
+    "2,500미터": "2,500m",
+    "2킬로미터": "2km"
+  },
+  "hook": {
+    "lines": [
+      [
+        "하늘에 가장 가까운 산은",
+        80,
+        false
+      ],
+      [
+        "에베레스트가",
+        116,
+        false
+      ],
+      [
+        "아닙니다",
+        136,
+        true
+      ]
+    ]
+  },
+  "lines": [
+    {
+      "id": "L1",
+      "text": "하늘에 가장 가까운 산은 에베레스트가 아닙니다.",
+      "highlight": [
+        "아닙니다"
+      ]
+    },
+    {
+      "id": "L2",
+      "text": "에베레스트보다 2,500미터 넘게 낮은 산인데도요.",
+      "highlight": [
+        "2,500m",
+        "낮은"
+      ]
+    },
+    {
+      "id": "L3",
+      "text": "바다 높이로 재면 에베레스트가 1등 맞습니다.",
+      "highlight": [
+        "1등"
+      ]
+    },
+    {
+      "id": "L4",
+      "text": "문제는 지구가 완벽한 공이 아니라는 거예요.",
+      "highlight": [
+        "완벽한",
+        "공이"
+      ]
+    },
+    {
+      "id": "L5",
+      "text": "하루 한 바퀴씩 도는 힘 때문에, 적도가 바깥으로 불룩하거든요.",
+      "highlight": [
+        "적도가",
+        "불룩"
+      ],
+      "pauses": {
+        "때문에,": 0.25
+      }
+    },
+    {
+      "id": "L6",
+      "text": "그 불룩한 적도 위에 선 산이 바로, 에콰도르의 침보라소.",
+      "highlight": [
+        "침보라소"
+      ],
+      "pauses": {
+        "바로,": 0.32
+      }
+    },
+    {
+      "id": "L7",
+      "text": "지구 중심에서 재면 오히려 2킬로미터 넘게 더 멉니다.",
+      "highlight": [
+        "2km",
+        "더",
+        "멉니다"
+      ]
+    },
+    {
+      "id": "L8",
+      "text": "그래서 하늘에 가장 가까운 꼭대기는, 바로 이곳입니다.",
+      "highlight": [
+        "하늘에",
+        "가까운"
+      ],
+      "pauses": {
+        "꼭대기는,": 0.32
+      }
+    }
+  ],
+  "endcard": {
+    "duration": 2.4,
+    "stages": [
+      {
+        "at": 0.0,
+        "text": "몰랐다면 구독,",
+        "size": 112,
+        "highlight": [
+          "구독"
+        ]
+      },
+      {
+        "at": 0.6,
+        "text": "알았다면 좋아요",
+        "size": 112,
+        "highlight": [
+          "좋아요"
+        ]
+      }
+    ]
+  },
+  "shots": [
+    {
+      "id": "s1",
+      "line": "L1",
+      "word": 0,
+      "type": "ai",
+      "seed": 101,
+      "motion": "push_in_fast",
+      "prompt": "a majestic snow-capped Himalayan mountain peak piercing through a sea of clouds, golden sunrise light on the summit, deep blue sky, epic aerial view",
+      "video_prompt": "Clouds drift slowly below the snowy mountain summit as golden sunrise light spreads across the peak, slow cinematic aerial push-in."
+    },
+    {
+      "id": "s2",
+      "line": "L2",
+      "word": 0,
+      "type": "diagram",
+      "kind": "heights",
+      "phase": "rise",
+      "events": {
+        "diff": "2,500미터"
+      }
+    },
+    {
+      "id": "s3",
+      "line": "L3",
+      "word": 0,
+      "type": "diagram",
+      "kind": "heights",
+      "phase": "crown",
+      "events": {
+        "crown": "1등"
+      },
+      "sfx": {
+        "crown": "thud"
+      }
+    },
+    {
+      "id": "s4",
+      "line": "L4",
+      "word": 0,
+      "type": "ai",
+      "seed": 201,
+      "motion": "push_in",
+      "prompt": "planet Earth seen from orbit, blue oceans and swirling white clouds, thin glowing blue atmosphere on the edge, black starry space, sunlight from the left, orbital photograph",
+      "video_prompt": "Planet Earth slowly rotates in space, clouds drift across the blue oceans, the thin atmosphere glows on the edge, stars in the background, cinematic."
+    },
+    {
+      "id": "s5",
+      "line": "L5",
+      "word": 0,
+      "type": "diagram",
+      "kind": "globe",
+      "phase": "spin",
+      "events": {
+        "bulge": "적도가"
+      }
+    },
+    {
+      "id": "s6a",
+      "line": "L6",
+      "word": 0,
+      "type": "diagram",
+      "kind": "globe",
+      "phase": "peak",
+      "events": {
+        "pop": "선"
+      }
+    },
+    {
+      "id": "s6b",
+      "line": "L6",
+      "word": 7,
+      "type": "real_photo",
+      "src": "assets/real/chimborazo_lavoie_pd.jpg",
+      "crop": [
+        260,
+        100,
+        1320,
+        990
+      ],
+      "label": "실제 사진",
+      "sub": "에콰도르 침보라소 (해발 6,263m)",
+      "credit": "사진: Philippe Lavoie (퍼블릭 도메인), Wikimedia Commons"
+    },
+    {
+      "id": "s7",
+      "line": "L7",
+      "word": 0,
+      "type": "diagram",
+      "kind": "globe",
+      "phase": "distance",
+      "events": {
+        "badge": "2킬로미터"
+      },
+      "sfx": {
+        "badge": "ding"
+      }
+    },
+    {
+      "id": "s8",
+      "line": "L8",
+      "word": 0,
+      "type": "real_photo",
+      "src": "assets/real/chimborazo_lavoie_pd.jpg",
+      "crop": [
+        440,
+        200,
+        720,
+        540
+      ],
+      "label": "실제 사진",
+      "sub": "침보라소 정상,\n지구 중심에서 가장 먼 곳",
+      "credit": "사진: Philippe Lavoie (퍼블릭 도메인), Wikimedia Commons",
+      "pin": {
+        "x": 780,
+        "y": 482,
+        "label": "정상"
+      },
+      "events": {
+        "pin": "이곳입니다"
+      },
+      "sfx": {
+        "pin": "thud"
+      }
+    },
+    {
+      "id": "s9",
+      "line": "END",
+      "word": 0,
+      "type": "ai",
+      "seed": 301,
+      "motion": "push_in",
+      "prompt": "a snow-capped volcano summit rising above a sea of clouds at twilight, first stars appearing in the deep blue sky, thin atmosphere, majestic and serene, wide shot",
+      "video_prompt": "Slow cinematic aerial orbit around the snowy volcano summit above the clouds at twilight, stars twinkling, clouds drifting slowly."
+    }
+  ]
+}
