@@ -174,7 +174,8 @@
       "motion": "push_in",
       "prompt": "the entire planet Earth as a perfectly round sphere floating in the center of black space, full disc view, deep blue oceans, green and brown continents, white swirling clouds, thin blue atmosphere glow around the edge, daylight, NASA blue marble photograph",
       "video_prompt": "The whole planet Earth slowly rotates in black space, white clouds drift across blue oceans, thin blue atmosphere glows around the edge, cinematic.",
-      "negative_extra": ", city lights, night side, fire, lava, explosion, glowing dots, lens flare, sun, cropped planet, horizon"
+      "negative_extra": ", city lights, night side, fire, lava, explosion, glowing dots, lens flare, sun, cropped planet, horizon",
+      "image": "s4_s211.jpg"
     },
     {
       "id": "s5",
@@ -264,7 +265,8 @@
       "motion": "push_in",
       "prompt": "a massive dormant snow-covered volcano with a broad rounded glacier-capped summit, rising above a sea of clouds at blue hour twilight, first stars in the deep blue sky, soft pink glow on the horizon, serene, wide shot",
       "video_prompt": "Slow cinematic aerial drift toward the snowy dormant volcano summit above the clouds at twilight, stars twinkling, clouds flowing slowly.",
-      "negative_extra": ", eruption, erupting, lava, fire, smoke, smoke plume, ash cloud, steam, glowing crater"
+      "negative_extra": ", eruption, erupting, lava, fire, smoke, smoke plume, ash cloud, steam, glowing crater",
+      "image": "s9_s312.jpg"
     }
   ]
 }
