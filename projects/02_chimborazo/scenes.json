@@ -175,7 +175,11 @@
       "prompt": "the entire planet Earth as a perfectly round sphere floating in the center of black space, full disc view, deep blue oceans, green and brown continents, white swirling clouds, thin blue atmosphere glow around the edge, daylight, NASA blue marble photograph",
       "video_prompt": "The whole planet Earth slowly rotates in black space, white clouds drift across blue oceans, thin blue atmosphere glows around the edge, cinematic.",
       "negative_extra": ", city lights, night side, fire, lava, explosion, glowing dots, lens flare, sun, cropped planet, horizon",
-      "image": "s4_s211.jpg"
+      "image": "s4_s211.jpg",
+      "clip_range": [
+        0,
+        44
+      ]
     },
     {
       "id": "s5",
