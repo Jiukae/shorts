@@ -137,7 +137,8 @@
       "seed": 101,
       "motion": "push_in_fast",
       "prompt": "a majestic snow-capped Himalayan mountain peak piercing through a sea of clouds, golden sunrise light on the summit, deep blue sky, epic aerial view",
-      "video_prompt": "Clouds drift slowly below the snowy mountain summit as golden sunrise light spreads across the peak, slow cinematic aerial push-in."
+      "video_prompt": "Clouds drift slowly below the snowy mountain summit as golden sunrise light spreads across the peak, slow cinematic aerial push-in.",
+      "image": "s1_s101.jpg"
     },
     {
       "id": "s2",
@@ -169,10 +170,11 @@
       "line": "L4",
       "word": 0,
       "type": "ai",
-      "seed": 201,
+      "seed": 211,
       "motion": "push_in",
-      "prompt": "planet Earth seen from orbit, blue oceans and swirling white clouds, thin glowing blue atmosphere on the edge, black starry space, sunlight from the left, orbital photograph",
-      "video_prompt": "Planet Earth slowly rotates in space, clouds drift across the blue oceans, the thin atmosphere glows on the edge, stars in the background, cinematic."
+      "prompt": "the entire planet Earth as a perfectly round sphere floating in the center of black space, full disc view, deep blue oceans, green and brown continents, white swirling clouds, thin blue atmosphere glow around the edge, daylight, NASA blue marble photograph",
+      "video_prompt": "The whole planet Earth slowly rotates in black space, white clouds drift across blue oceans, thin blue atmosphere glows around the edge, cinematic.",
+      "negative_extra": ", city lights, night side, fire, lava, explosion, glowing dots, lens flare, sun, cropped planet, horizon"
     },
     {
       "id": "s5",
@@ -258,10 +260,11 @@
       "line": "END",
       "word": 0,
       "type": "ai",
-      "seed": 301,
+      "seed": 311,
       "motion": "push_in",
-      "prompt": "a snow-capped volcano summit rising above a sea of clouds at twilight, first stars appearing in the deep blue sky, thin atmosphere, majestic and serene, wide shot",
-      "video_prompt": "Slow cinematic aerial orbit around the snowy volcano summit above the clouds at twilight, stars twinkling, clouds drifting slowly."
+      "prompt": "a massive dormant snow-covered volcano with a broad rounded glacier-capped summit, rising above a sea of clouds at blue hour twilight, first stars in the deep blue sky, soft pink glow on the horizon, serene, wide shot",
+      "video_prompt": "Slow cinematic aerial drift toward the snowy dormant volcano summit above the clouds at twilight, stars twinkling, clouds flowing slowly.",
+      "negative_extra": ", eruption, erupting, lava, fire, smoke, smoke plume, ash cloud, steam, glowing crater"
     }
   ]
 }

@@ -1,10 +1,11 @@
 # shorts
 
-AI 기반 정보형 유튜브 쇼츠 제작 파이프라인.
+AI 기반 정보형 유튜브 쇼츠 제작 파이프라인. 채널: **몰랐지구** (지구에 관한, 몰랐던 흥미로운 사실)
 
 | # | 주제 | 결과물 | 상태 |
 |---|---|---|---|
-| 01 | [푸바오가 중국에 간 진짜 이유](projects/01_fubao_china/README.md) | [`output/01_fubao_china_v2.mp4`](output/01_fubao_china_v2.mp4) | v2 (피드백 반영, 검토 대기) |
+| 01 | [푸바오가 중국에 간 진짜 이유](projects/01_fubao_china/README.md) | [`output/01_fubao_china_v2.mp4`](output/01_fubao_china_v2.mp4) | v2 업로드 완료 |
+| 02 | [하늘에 가장 가까운 산은 어디일까? (침보라소)](projects/02_chimborazo/README.md) | [`output/02_chimborazo_v1.mp4`](output/02_chimborazo_v1.mp4) | v1 (검토 대기) |
 
 ## 구조
 ```
@@ -17,7 +18,8 @@ assets/fonts/               Pretendard, Black Han Sans (SIL OFL)
 tools/tts.py                남성 TTS(edge-tts) + 단어 단위 타이밍
 tools/gen_images.py         로컬 SDXL Lightning(CPU) + IP-Adapter로 캐릭터가 통일된 AI 키프레임 생성
 tools/gen_video.py          LTX-Video(CPU)로 키프레임을 2~3초 동작 클립으로 변환
-tools/render.py             1080x1920 합성: AI 동작 클립, 실제 영상 박스, 고정 제목, 큰 훅 자막, 단어 동기화 자막, 도장·발도장 연출, 엔드카드
+tools/render.py             1080x1920 합성: AI 동작 클립, 실제 영상/사진 박스(핀 표시), 고정 제목, 큰 훅 자막, 단어 동기화 자막, 도장·발도장 연출, 단계별 엔드카드
+tools/diagrams.py           코드로 그리는 설명 도표(산 높이 비교, 자전하는 지구, 지구 중심 거리) — 단어 타이밍에 맞춰 움직임
 tools/audio.py              배경음악/효과음 직접 합성 + 덕킹 믹스
 output/                     최종 mp4
 ```
