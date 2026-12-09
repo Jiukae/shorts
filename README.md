@@ -6,7 +6,7 @@ AI 기반 정보형 유튜브 쇼츠 제작 파이프라인. 채널: **몰랐지
 |---|---|---|---|
 | 01 | [푸바오가 중국에 간 진짜 이유](projects/01_fubao_china/README.md) | [`output/01_fubao_china_v2.mp4`](output/01_fubao_china_v2.mp4) | v2 업로드 완료 |
 | 02 | [하늘에 가장 가까운 산은 어디일까? (침보라소)](projects/02_chimborazo/README.md) | [`output/02_chimborazo_v1.mp4`](output/02_chimborazo_v1.mp4) | v1 업로드 완료 |
-| 03 | [피 흘리는 빙하의 정체는? (블러드 폴스)](projects/03_blood_falls/README.md) | [`output/03_blood_falls_draft.mp4`](output/03_blood_falls_draft.mp4) | 초안 (검토 대기) |
+| 03 | [피 흘리는 빙하의 정체는? (블러드 폴스)](projects/03_blood_falls/README.md) | [`output/03_blood_falls_v1.mp4`](output/03_blood_falls_v1.mp4) | v1 (검토 대기) |
 
 ## 구조
 ```

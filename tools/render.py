@@ -48,6 +48,8 @@ def plan(proj):
     for i, s in enumerate(cfg["shots"]):
         if s["line"] == "END":
             t = end_start
+        elif s.get("after"):   # starts when that line ends (e.g. a silent quiz after its question)
+            t = lines[s["after"]]["end"] + s.get("after_offset", 0.0)
         else:
             ln = lines[s["line"]]
             t = 0.0 if i == 0 else (ln["start"] if s["word"] == 0 else ln["words"][s["word"]]["start"])
@@ -83,7 +85,7 @@ def plan(proj):
         k = next(j for j, w in enumerate(hook["words"]) if keys[0] in w["text"])
         dings.append(hook["words"][k]["start"])
     # stopwatch ticking during a quiz: from the quiz start until its "timeup" event
-    ticks = [[s["start"], round(s["start"] + s["event_t"]["timeup"], 3)]
+    ticks = [[round(s["start"] + s.get("timer_start", 0.3), 3), round(s["start"] + s["event_t"]["timeup"], 3)]
              for s in shots if s["type"] == "quiz" and "timeup" in s.get("event_t", {})]
     if ec and "stages" in ec:
         dings += [end_start + st["at"] for st in ec["stages"]]

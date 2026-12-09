@@ -10,6 +10,9 @@ Shot fields
   options  [{"num": "1", "text": [line, line], "action": "구독", "icon": "youtube", "color": [r, g, b]}, x2]
   answer   index of the right option (0 or 1)
   events   tap1 / tap2 (icon press), read2 (2nd option starts), timeup, reveal  -> shot["event_t"]
+           without narration over the quiz: leave out read2 (no reading highlight); the icons
+           then press at fixed times (tap_at) and the stopwatch runs from timer_start to timeup
+  timer_start  seconds after the shot start when the stopwatch starts (default 0.3)
 """
 import math
 from pathlib import Path
@@ -99,8 +102,10 @@ class QuizShot:
         self.shot = shot
         ev = shot.get("event_t", {})
         self.dur = shot["end"] - shot["start"]
-        self.read2 = ev.get("read2", self.dur * 0.4)
-        self.tap = [ev.get("tap1", 1e9), ev.get("tap2", 1e9)]
+        self.read2 = ev.get("read2")          # None: nobody reads the options aloud
+        taps = shot.get("tap_at", [1e9, 1e9])
+        self.tap = [ev.get("tap1", taps[0]), ev.get("tap2", taps[1])]
+        self.t0 = shot.get("timer_start", 0.3)
         self.timeup = ev.get("timeup", self.dur * 0.8)
         self.reveal = ev.get("reveal", self.timeup + 0.6)
         self.answer = shot.get("answer", 1)
@@ -137,7 +142,8 @@ class QuizShot:
             if i == self.answer:
                 scale = 1.0 + 0.05 * math.sin(clamp01((t - self.reveal) / 0.35) * math.pi) + 0.015
         else:
-            reading = (i == 0 and t < self.read2) or (i == 1 and self.read2 <= t < self.timeup)
+            reading = self.read2 is not None and (
+                (i == 0 and t < self.read2) or (i == 1 and self.read2 <= t < self.timeup))
             if reading:
                 scale = 1.0 + 0.012 * math.sin(t * 7)
         cx = PANEL_X + PANEL_W / 2 + dx
@@ -178,8 +184,8 @@ class QuizShot:
         if k <= 0:
             return
         fade = 1 - clamp01((t - self.reveal) / 0.25)
-        remain = max(0.0, self.timeup - t)
-        frac = remain / max(self.timeup, 1e-3)
+        remain = max(0.0, min(self.timeup - self.t0, self.timeup - t))
+        frac = remain / max(self.timeup - self.t0, 1e-3)
         r = int(TIMER_R * k)
         if r < 24:   # too small to draw during the first frames of the pop-in
             return
