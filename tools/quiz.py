@@ -31,6 +31,7 @@ PANEL_Y = (430, 1090)          # top of each panel; the bottom one ends at 1610 
 TIMER_C, TIMER_R = (540, 1010), 72
 ICON_SCALE = {"youtube": 0.52, "like": 0.44}
 PAD = 24
+BOB_PX = 12          # up/down float of the whole quiz while the stopwatch runs
 
 
 def load_icon(name):
@@ -129,7 +130,15 @@ class QuizShot:
         self.xm, self.ck = x_mark(), check_badge()
         self.ok_pill = pill_img("정답!", 64, fg=(255, 255, 255), bg=GREEN)
 
-    def _panel(self, frame, i, t):
+    def _bob(self, t):
+        """While the stopwatch runs, the whole quiz floats up and down (period 1 s, so each tick of
+        the half-second tick-tock lands on a turning point); eases in and out at both ends."""
+        if not (self.t0 <= t < self.timeup):
+            return 0.0
+        amp = BOB_PX * min(1.0, (t - self.t0) / 0.3) * min(1.0, (self.timeup - t) / 0.25)
+        return amp * math.cos(2 * math.pi * (t - self.t0 - 0.05))
+
+    def _panel(self, frame, i, t, dy=0.0):
         """Draw panel i (entry slide, reading emphasis, reveal state) and its icon."""
         y = PANEL_Y[i]
         k = ease_out(clamp01((t - 0.08 * i) / 0.32))
@@ -147,7 +156,7 @@ class QuizShot:
             if reading:
                 scale = 1.0 + 0.012 * math.sin(t * 7)
         cx = PANEL_X + PANEL_W / 2 + dx
-        cy = y + PANEL_H / 2
+        cy = y + PANEL_H / 2 + dy
         over(frame, img, cx, cy, scale=scale)
         # icon: pops in after the slide, presses down on its tap word
         ic = self.icons[i]
@@ -177,7 +186,7 @@ class QuizShot:
                 over(frame, self.ck, PANEL_X + 74 + PAD - PAD, y + 74, scale=back_out(kr / 0.25))
                 over(frame, self.ok_pill, PANEL_X + PANEL_W - 130, y + 8, scale=back_out((kr - 0.08) / 0.25))
 
-    def _timer(self, frame, t):
+    def _timer(self, frame, t, dy=0.0):
         if t >= self.reveal + 0.25:
             return
         k = back_out((t - 0.25) / 0.3)
@@ -189,7 +198,7 @@ class QuizShot:
         r = int(TIMER_R * k)
         if r < 24:   # too small to draw during the first frames of the pop-in
             return
-        cx, cy = TIMER_C
+        cx, cy = TIMER_C[0], int(TIMER_C[1] + dy)
         lay = frame.copy()
         # stopwatch body: crown button on top, side button, white face, dark rim
         cv2.rectangle(lay, (cx - 16, cy - r - 30), (cx + 16, cy - r - 4), (30, 30, 34), -1)
@@ -216,7 +225,8 @@ class QuizShot:
 
     def frame(self, t):
         frame = self.bg.copy()
+        dy = self._bob(t)
         for i in (0, 1):
-            self._panel(frame, i, t)
-        self._timer(frame, t)
+            self._panel(frame, i, t, dy)
+        self._timer(frame, t, dy)
         return frame
