@@ -122,6 +122,16 @@ def ding():
     return y / np.max(np.abs(y))
 
 
+def tick(high=True):
+    """Stopwatch tick (high) / tock (low): a short filtered click plus a fast-decaying blip."""
+    t = np.arange(int(0.07 * SR)) / SR
+    f = 2600 if high else 1900
+    blip = np.sin(2 * np.pi * f * t) * np.exp(-t * 90)
+    click = sosfilt(butter(2, 3000, "high", fs=SR, output="sos"), rng.standard_normal(len(t))) * np.exp(-t * 400)
+    y = blip + 0.6 * click
+    return y / np.max(np.abs(y))
+
+
 def place(buf, clip, at, gain):
     s = int(at * SR)
     if s >= len(buf):
@@ -161,6 +171,14 @@ def main():
         place(sfx, thud(), t, 0.55)
     for t in plan.get("dings", []):
         place(sfx, ding(), t, 0.12)
+    # quiz stopwatch: tick-tock every half second, louder where nobody is speaking
+    speaking = np.clip(env / (np.percentile(env, 95) + 1e-9), 0, 1)
+    for a, b in plan.get("ticks", []):
+        k, t = 0, a + 0.05
+        while t < b - 0.05:
+            g = 0.10 + 0.16 * (1 - speaking[min(int(t * SR), n - 1)])
+            place(sfx, tick(k % 2 == 0), t, g)
+            t += 0.5; k += 1
 
     mix = voice * 1.0 + music + sfx
     # tiny stereo width for music/sfx only

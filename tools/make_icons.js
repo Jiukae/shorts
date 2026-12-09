@@ -1,4 +1,5 @@
-// Renders the end-card icons into assets/icons/ (transparent PNG) with the pre-installed Chromium.
+// Renders the end-card / quiz icons into assets/icons/ (transparent PNG) with the pre-installed Chromium.
+//   youtube.png    red rounded play button (YouTube-style subscribe icon, drawn here)
 //   subscribe.png  red "구독" button (Pretendard Black, SIL OFL)
 //   like.png       blue round badge with a thumbs-up (Material Design Icons "thumb-up",
 //                  Pictogrammers, Apache 2.0)
@@ -14,6 +15,13 @@ const THUMB = 'M23 10a2 2 0 0 0-2-2h-6.32l.96-4.57c.02-.1.03-.21.03-.32 0-.41-.1
 const SHADOW = 'filter: drop-shadow(0 8px 10px rgba(0,0,0,.55));';
 
 const ICONS = [
+  // YouTube-style play button for the quiz's "구독" answer (drawn here, not the official file)
+  { name: 'youtube', w: 420, h: 320, html: `
+    <svg width="420" height="320" viewBox="0 0 420 320" style="${SHADOW}">
+      <rect x="22" y="22" width="376" height="266" rx="76" fill="#111"/>
+      <rect x="34" y="34" width="352" height="242" rx="66" fill="#FF0000"/>
+      <path d="M170 98 L170 212 L268 155 Z" fill="#fff" stroke="#fff" stroke-width="10" stroke-linejoin="round"/>
+    </svg>` },
   { name: 'subscribe', w: 560, h: 280, html: `
     <div style="position:absolute;left:30px;top:30px;width:500px;height:210px;box-sizing:border-box;
                 border-radius:105px;background:#FF2B2B;border:14px solid #111;${SHADOW}

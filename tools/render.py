@@ -22,6 +22,7 @@ FONT_SUB = str(ROOT / "assets/fonts/Pretendard-ExtraBold.otf")
 FONT_TITLE = str(ROOT / "assets/fonts/BlackHanSans-Regular.ttf")
 YELLOW = (255, 217, 61)
 WHITE = (255, 255, 255)
+RED = (255, 48, 48)      # "red" keys in a line (e.g. the word 피 in a hook)
 CAP_Y = 1420          # caption center line: lower-middle of the frame (bottom edge ~1495)
 SAFE_BOTTOM = int(H * 0.85)  # nothing is drawn below this line (Shorts buttons/title area)
 TAIL = 0.2            # seconds of picture after the last word before the end card
@@ -40,7 +41,7 @@ def plan(proj):
     cfg = json.loads((proj / "scenes.json").read_text())
     tl = json.loads((proj / "build/timeline.json").read_text())
     lines = {l["id"]: l for l in tl["lines"]}
-    end_start = round(tl["lines"][-1]["end"] + TAIL, 3)
+    end_start = round(tl["lines"][-1]["end"] + cfg.get("tail", TAIL), 3)
     ec = cfg.get("endcard")
     duration = round(end_start + (ec["duration"] if ec else 0.0), 3)
     shots = []
@@ -66,25 +67,31 @@ def plan(proj):
         # "events": {name: word} -> seconds from the shot start, used by diagrams / photo pins;
         # "sfx": {name: "thud"|"ding"} adds a sound on that event
         if s.get("events") and s["line"] in lines:
-            ws = lines[s["line"]]["words"]
             s["event_t"] = {}
             for name, key in s["events"].items():
+                # "L5:철분이" points at a word of another line (a shot spanning several lines)
+                lid, key = key.split(":", 1) if ":" in key and key.split(":", 1)[0] in lines else (s["line"], key)
+                ws = lines[lid]["words"]
                 w = next(w for w in ws if strip_punct(w["text"]).startswith(key) or key in w["text"])
                 s["event_t"][name] = round(w["start"] - s["start"], 3)
                 kind = s.get("sfx", {}).get(name)
                 if kind:
                     (thuds if kind == "thud" else dings).append(w["start"])
     hook = lines[cfg["lines"][0]["id"]]
-    key = cfg["lines"][0]["highlight"][0]
-    k = next(j for j, w in enumerate(hook["words"]) if key in w["text"])
-    dings.append(hook["words"][k]["start"])
+    keys = cfg["lines"][0].get("highlight", []) + cfg["lines"][0].get("red", [])
+    if keys:
+        k = next(j for j, w in enumerate(hook["words"]) if keys[0] in w["text"])
+        dings.append(hook["words"][k]["start"])
+    # stopwatch ticking during a quiz: from the quiz start until its "timeup" event
+    ticks = [[s["start"], round(s["start"] + s["event_t"]["timeup"], 3)]
+             for s in shots if s["type"] == "quiz" and "timeup" in s.get("event_t", {})]
     if ec and "stages" in ec:
         dings += [end_start + st["at"] for st in ec["stages"]]
     elif ec:
         dings += [end_start, end_start + ec["question_at"]]
     out = {"duration": duration, "end_start": end_start if ec else None,
            "cuts": [{"t": s["start"], "id": s["id"]} for s in shots],
-           "thuds": thuds, "dings": dings, "shots": shots}
+           "thuds": thuds, "dings": dings, "ticks": ticks, "shots": shots}
     (proj / "build/cuts.json").write_text(json.dumps(out, ensure_ascii=False, indent=1))
     return cfg, tl, out
 
@@ -94,18 +101,20 @@ def strip_punct(s):
     return s.rstrip(".,!?")
 
 
-def segments(word, keys, base=WHITE):
-    """Split one word into (text, color) runs, coloring every highlight substring yellow."""
-    marks = [False] * len(word)
-    for k in keys:
-        i = word.find(k)
-        while k and i >= 0:
-            for j in range(i, i + len(k)):
-                marks[j] = True
-            i = word.find(k, i + len(k))
+def segments(word, keys, base=WHITE, red=()):
+    """Split one word into (text, color) runs, coloring every highlight substring yellow
+    (and every `red` substring red)."""
+    marks = [None] * len(word)
+    for ks, col in ((keys, YELLOW), (red, RED)):
+        for k in ks:
+            i = word.find(k)
+            while k and i >= 0:
+                for j in range(i, i + len(k)):
+                    marks[j] = col
+                i = word.find(k, i + len(k))
     runs = []
     for ch, m in zip(word, marks):
-        col = YELLOW if m else base
+        col = m or base
         if runs and runs[-1][1] == col:
             runs[-1] = (runs[-1][0] + ch, col)
         else:
@@ -116,6 +125,7 @@ def segments(word, keys, base=WHITE):
 def caption_chunks(tl, cfg, skip_lines=()):
     """Group words into short one-line chunks (Korean shorts style: 2-3 words, <= ~10 chars)."""
     hl = {l["id"]: [strip_punct(h) for h in l.get("highlight", [])] for l in cfg["lines"]}
+    reds = {l["id"]: l.get("red", []) for l in cfg["lines"]}
     rep = cfg.get("caption_replace", {})
 
     def shown(text):
@@ -126,7 +136,7 @@ def caption_chunks(tl, cfg, skip_lines=()):
 
     def split_phrase(ws):
         """DP split: chunks near 7 Hangul chars, never over 10, avoid 1-2 char orphans."""
-        L = [len(strip_punct(w["text"])) for w in ws]
+        L = [len(shown(strip_punct(w["text"]))) for w in ws]
         n = len(ws)
         best = [0.0] + [math.inf] * n
         back = [0] * (n + 1)
@@ -149,13 +159,14 @@ def caption_chunks(tl, cfg, skip_lines=()):
         phrases, cur = [], []
         for w in ln["words"]:
             cur.append(w)
-            if w["text"].endswith((",", ".")):
+            if w["text"].endswith((",", ".", "!", "?")):
                 phrases.append(cur); cur = []
         if cur:
             phrases.append(cur)
         for ph in phrases:
             for cur in split_phrase(ph):
-                chunks.append({"words": [segments(shown(strip_punct(x["text"])), hl[ln["id"]]) for x in cur],
+                chunks.append({"words": [segments(shown(strip_punct(x["text"])), hl[ln["id"]], red=reds[ln["id"]])
+                                         for x in cur],
                                "start": cur[0]["start"], "line_end": ln["end"]})
     for i, c in enumerate(chunks):
         nxt = chunks[i + 1]["start"] if i + 1 < len(chunks) else c["line_end"] + TAIL
@@ -319,6 +330,67 @@ class AIVideoShot:
         return cv2.resize(img[y0:y0 + ch, x0:x0 + cw], (W, H), interpolation=cv2.INTER_LINEAR)
 
 
+class PhotoShot:
+    """A real photo filling the whole 9:16 frame (crop [x, y, w, h] in source pixels) with a slow
+    zoom ("push_in" | "pull_out"), a small "실제 사진" label and its credit."""
+
+    def __init__(self, shot):
+        self.dur = shot["end"] - shot["start"]
+        self.motion = shot.get("motion", "push_in")
+        x, y, w, h = shot["crop"]
+        im = np.asarray(Image.open(ROOT / shot["src"]).convert("RGB"))[y:y + h, x:x + w]
+        s = max(W / w, H / h) * 1.12
+        img = cv2.resize(im, (math.ceil(w * s), math.ceil(h * s)), interpolation=cv2.INTER_LANCZOS4)
+        blur = cv2.GaussianBlur(img, (0, 0), 1.6)
+        self.img = cv2.addWeighted(img, 1.45, blur, -0.45, 0)  # unsharp after upscaling
+        fx, fy = shot.get("focus", [0.5, 0.5])                   # zoom target, as a fraction of the crop
+        self.fx, self.fy = fx * self.img.shape[1], fy * self.img.shape[0]
+        self.label = RealShot._label(shot.get("label", "실제 사진")) if shot.get("label", "실제 사진") else None
+        self.credit = render_text_line([(shot["credit"], (240, 240, 240))], FONT_SUB, 28, 4, shadow=False) \
+            if shot.get("credit") else None
+        self.crop, self.s_img = (x, y, w, h), self.img.shape[1] / w
+        self.pin = shot.get("pin")
+        if self.pin:
+            self.pin_img = RealShot._pin_img()
+            self.pin_label = RealShot._pill(self.pin["label"])
+            self.pin_sub = RealShot._sub_pill(self.pin["sub"]) if self.pin.get("sub") else None
+            self.pin_t = shot.get("event_t", {}).get("pin", 0.3)
+
+    def frame(self, t):
+        p = ease_in_out(t / max(self.dur, 1e-3))
+        z = {"push_in": 1.0 + 0.12 * p, "pull_out": 1.12 - 0.12 * p}.get(self.motion, 1.0 + 0.08 * p)
+        ih, iw = self.img.shape[:2]
+        ch = ih / 1.12 / z
+        cw = ch * W / H
+        x0 = min(max(self.fx - cw / 2, 0), iw - cw)
+        y0 = min(max(self.fy - ch / 2, 0), ih - ch)
+        frame = cv2.resize(self.img[int(y0):int(y0 + ch), int(x0):int(x0 + cw)], (W, H),
+                           interpolation=cv2.INTER_LINEAR)
+        if self.pin and t >= self.pin_t:
+            x, y, _, _ = self.crop
+            tipx = ((self.pin["x"] - x) * self.s_img - x0) * W / cw
+            tipy = ((self.pin["y"] - y) * self.s_img - y0) * H / ch
+            k = t - self.pin_t
+            drop = 1 - ease_out(min(1, k / 0.22))
+            if k > 0.22:  # ring pulse at the tip
+                r = int(14 + 56 * ((k - 0.22) % 0.9 / 0.9))
+                cv2.circle(frame, (int(tipx), int(tipy)), r, (255, 217, 61), 5, cv2.LINE_AA)
+            pi = self.pin_img
+            alpha_over(frame, scaled(pi, 1.3), int(tipx - pi.width * 0.65), int(tipy - pi.height * 1.3 - 160 * drop))
+            if k > 0.2:
+                lab = scaled(self.pin_label, 0.7 + 0.3 * ease_out(min(1, (k - 0.2) / 0.15)))
+                alpha_over(frame, lab, int(tipx - lab.width / 2), int(tipy - pi.height * 1.3 - lab.height - 8))
+            if self.pin_sub is not None and k > 0.35:
+                sub = scaled(self.pin_sub, 0.7 + 0.3 * ease_out(min(1, (k - 0.35) / 0.15)))
+                alpha_over(frame, sub, int(tipx - sub.width / 2), int(tipy + 34))
+        if self.label is not None:
+            k = ease_out(min(1, t / 0.2))
+            alpha_over(frame, scaled(self.label, 0.85 * (0.7 + 0.3 * k)), 30, 420)
+        if self.credit is not None:
+            alpha_over(frame, self.credit, W - self.credit.width - 24, SAFE_BOTTOM - self.credit.height - 8)
+        return frame
+
+
 class RealShot:
     """Real footage shown in a wide rounded frame over a blurred copy of itself, with a label,
     a readable description under it and the CC credit inside the frame."""
@@ -377,6 +449,16 @@ class RealShot:
         d = ImageDraw.Draw(img)
         d.rounded_rectangle([0, 0, tw + 59, 71], 36, fill=(255, 217, 61, 250))
         d.text((30, 9), text, font=font, fill=(24, 24, 28, 255))
+        return img
+
+    @staticmethod
+    def _sub_pill(text):
+        font = ImageFont.truetype(FONT_CAP, 40)
+        tw = int(font.getlength(text))
+        img = Image.new("RGBA", (tw + 56, 66), (0, 0, 0, 0))
+        d = ImageDraw.Draw(img)
+        d.rounded_rectangle([0, 0, tw + 55, 65], 33, fill=(255, 255, 255, 240))
+        d.text((28, 8), text, font=font, fill=(24, 24, 28, 255))
         return img
 
     @staticmethod
@@ -522,9 +604,10 @@ def stack(imgs, overlap=24):
 def hook_lines(cfg):
     """Big 3-line hook caption; returns per-line images (animated in one after another)."""
     keys = cfg["lines"][0].get("highlight", [])
+    red = cfg["lines"][0].get("red", [])
     out = []
     for text, size, *_ in cfg["hook"]["lines"]:
-        words = [segments(w, keys) for w in text.split()]
+        words = [segments(w, keys, red=red) for w in text.split()]
         out.append(fit_width(render_text_line(words, FONT_CAP, size, max(9, size // 9)), 980))
     return out
 
@@ -624,6 +707,11 @@ def main():
         if s["type"] == "diagram":
             from diagrams import DiagramShot
             sources.append(DiagramShot(s))
+        elif s["type"] == "photo":
+            sources.append(PhotoShot(s))
+        elif s["type"] == "quiz":
+            from quiz import QuizShot
+            sources.append(QuizShot(s))
         elif s["type"] == "ai" and clip.exists():
             sources.append(AIVideoShot(s, clip))
         elif s["type"] == "ai" and not (proj / "ai_images" / (s.get("image") or f"{s['id']}_s{s['seed']}.jpg")).exists():
@@ -637,7 +725,8 @@ def main():
             sources.append(RealShot(s, proj))
 
     hook_id = cfg["lines"][0]["id"] if cfg.get("hook") else None
-    chunks = caption_chunks(tl, cfg, skip_lines=(hook_id,) if hook_id else ())
+    skip = {l["id"] for l in cfg["lines"] if l.get("caption") is False} | ({hook_id} if hook_id else set())
+    chunks = caption_chunks(tl, cfg, skip_lines=skip)
     for c in chunks:
         c["img"] = fit_width(render_text_line(c["words"], FONT_CAP, 92, 11), 900)
     hook = hook_lines(cfg) if hook_id else []

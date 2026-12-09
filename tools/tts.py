@@ -153,8 +153,10 @@ def main():
         dur = len(x) / SR
         lines.append({"id": ln["id"], "text": ln["text"], "start": round(t, 3),
                       "end": round(t + dur, 3), "words": words})
-        audio += [x, gap]
-        t += dur + len(gap) / SR
+        # optional extra silence after a line (e.g. a quiz countdown): "gap_after": seconds
+        extra = np.zeros(int(ln.get("gap_after", 0.0) * SR), dtype=np.float32)
+        audio += [x, gap, extra]
+        t += dur + (len(gap) + len(extra)) / SR
         print(f"{ln['id']} {dur:.2f}s  {ln['text']}")
     y = np.concatenate(audio)
     (build / "narration.f32").write_bytes(y.astype(np.float32).tobytes())

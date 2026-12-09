@@ -26,6 +26,9 @@ args = ap.parse_args()
 
 proj = Path(args.project)
 cfg = json.loads((proj / "scenes.json").read_text())
+if not any(sh.get("type") == "ai" for sh in cfg["shots"]):
+    print("no AI shots in this project")
+    raise SystemExit(0)
 style = cfg["ai_style"]
 neg = cfg["ai_negative"]
 char = cfg.get("character", "")

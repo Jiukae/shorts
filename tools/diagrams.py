@@ -9,6 +9,8 @@ Kinds and phases
   globe    spin   - Earth turns on its axis; event "bulge" swells the equator (exaggerated)
            peak   - bulged Earth; event "pop" raises a mystery mountain on the equator
            distance - lines from the centre to both summits; event "badge" zooms in on the gap
+  glacier  rust   - Blood Falls cross-section: trapped brine seeps out, meets oxygen, turns red
+           microbes - close-up of the dark brine: no light / no oxygen badges, glowing microbes, "17종"
 
 Event times come from scenes.json ("events": {name: word}) and arrive as shot["event_t"] (seconds
 from the start of the shot). Everything is drawn on a 1080x1920 RGB frame.
@@ -504,7 +506,227 @@ class Globe:
         return cv2.warpAffine(pad, M, (d, d), flags=cv2.INTER_LINEAR, borderValue=(0, 0, 0, 0))
 
 
-KINDS = {"heights": Heights, "globe": Globe}
+
+# ----------------------------------------------------------------------------- glacier (Blood Falls)
+RUST = (186, 44, 26)
+TEAL = (40, 150, 170)
+
+
+class Glacier:
+    """Cross-section of Taylor Glacier (phase "rust") and a close-up of the trapped brine ("microbes").
+    rust:     events iron (label the brine), flow (it seeps out of the front), oxygen (O2 bubbles),
+              red (the outflow turns rust red)
+    microbes: events nolight, noox (badges), bugs (microbes appear), count ("17종" badge)"""
+    BED_Y = 1110
+    FRONT_X = 790
+    PATH = [(585, 1086), (650, 1066), (715, 1030), (760, 1004), (792, 990),   # crack to the front face
+            (798, 1030), (804, 1090),                                          # down the face
+            (860, 1098), (930, 1104), (1010, 1108)]                            # across the ground
+
+    def __init__(self, shot):
+        self.phase = shot.get("phase", "rust")
+        self.ev = shot.get("event_t", {})
+        rng = np.random.default_rng(5)
+        if self.phase == "rust":
+            self.static = self._scene()
+            self.t_glacier = text_img("빙하", 64)
+            self.p_brine = pill_img("철분 가득한 짠물", 46, fg=WHITE, bg=(28, 112, 140))
+            self.p_trap = pill_img("빙하 밑에 갇힌 물", 42, fg=WHITE, bg=(40, 60, 90))
+            self.p_o2 = pill_img("공기 중 산소", 44, fg=DARK, bg=(170, 225, 255))
+            self.p_red = pill_img("녹슨 철처럼 붉게!", 52, fg=WHITE, bg=(205, 40, 30))
+            self.t_o2 = text_img("O₂", 30, (220, 240, 255), F_XB, stroke=3)
+            self.bubbles = [(rng.uniform(860, 1060), rng.uniform(860, 1060), rng.uniform(0, 6.3),
+                             rng.uniform(12, 20)) for _ in range(9)]
+            self.dots = [(rng.uniform(-1, 1), rng.uniform(-1, 1), rng.random() < 0.6) for _ in range(46)]
+        else:
+            self.pool = self._pool()
+            self.p_light = pill_img("빛 없음", 44, fg=WHITE, bg=(60, 64, 78))
+            self.p_ox = pill_img("산소 거의 없음", 44, fg=WHITE, bg=(60, 64, 78))
+            self.p_count = pill_img("미생물 17종 넘게 발견!", 58)
+            self.x_small = self._x(54)
+            cols = [(90, 240, 190), (190, 240, 90), (255, 180, 90), (230, 130, 230), (120, 200, 255)]
+            self.bugs = []
+            for _ in range(24):
+                ang, rad = rng.uniform(0, 6.283), 330 * math.sqrt(rng.uniform(0.02, 1))
+                self.bugs.append(dict(x=540 + rad * math.cos(ang), y=900 + rad * math.sin(ang) * 0.92,
+                                      rod=rng.random() < 0.55, L=rng.uniform(40, 70), r=rng.uniform(11, 17),
+                                      a=rng.uniform(0, 3.14), col=cols[rng.integers(len(cols))],
+                                      ph=rng.uniform(0, 6.3), delay=rng.uniform(0, 0.45)))
+            self.specks = [(rng.uniform(170, 910), rng.uniform(540, 1260), rng.uniform(0, 6.3)) for _ in range(60)]
+
+    # --- rust phase -------------------------------------------------------------------------------
+    def _scene(self):
+        f = background()
+        # bedrock under everything, soft lower edge so captions sit on the dark background
+        rock_top = np.array([(0, self.BED_Y), (self.FRONT_X, self.BED_Y), (self.FRONT_X + 10, 1092),
+                             (W, 1100), (W, 1330), (0, 1330)], np.int32)
+        layer = f.copy()
+        cv2.fillPoly(layer, [rock_top], (92, 72, 58), cv2.LINE_AA)
+        for k, yy in enumerate(range(1140, 1330, 34)):
+            cv2.line(layer, (0, yy), (W, yy + (k % 2) * 8), (74, 58, 47), 3, cv2.LINE_AA)
+        fade = np.clip((1330 - np.arange(H)) / 60.0, 0, 1)[:, None, None]
+        mask = np.zeros((H, W, 1), np.float32)
+        cv2.fillPoly(mask, [rock_top], 1.0)
+        a = mask * fade
+        f = (layer * a + f * (1 - a)).astype(np.uint8)
+        # lake ice in front of the glacier
+        cv2.fillPoly(f, [np.array([(self.FRONT_X + 10, 1092), (W, 1100), (W, 1116), (self.FRONT_X + 10, 1108)],
+                                  np.int32)], (205, 220, 235), cv2.LINE_AA)
+        # glacier body with a jagged front cliff
+        top = [(0, 610), (180, 596), (380, 612), (560, 646), (700, 690), (770, 716)]
+        front = [(self.FRONT_X, 730), (782, 800), (796, 860), (784, 930), (798, 1000), (788, 1060),
+                 (self.FRONT_X + 6, self.BED_Y)]
+        poly = np.array(top + front + [(0, self.BED_Y)], np.int32)
+        ice = np.zeros((H, W, 1), np.float32)
+        cv2.fillPoly(ice, [poly], 1.0, cv2.LINE_AA)
+        yy = np.linspace(0, 1, H, dtype=np.float32)[:, None, None]
+        g = np.clip((yy * H - 600) / 520, 0, 1)
+        col = np.array([238, 246, 255], np.float32) * (1 - g) + np.array([150, 190, 228], np.float32) * g
+        col = np.broadcast_to(col, (H, W, 3))
+        f = (col * ice + f * (1 - ice)).astype(np.uint8)
+        for k, y0 in enumerate(range(700, 1100, 46)):   # ice layers
+            pts = np.array([(0, y0)] + [(x, y0 + 6 * math.sin(x / 90 + k)) for x in range(0, 800, 40)], np.int32)
+            cv2.polylines(f, [pts], False, (178, 208, 236), 2, cv2.LINE_AA)
+        for x0, y0, x1, y1 in [(240, 615, 252, 700), (470, 630, 478, 720), (640, 672, 650, 760)]:  # crevasses
+            cv2.line(f, (x0, y0), (x1, y1), (120, 160, 200), 4, cv2.LINE_AA)
+        cv2.polylines(f, [poly], True, (110, 150, 190), 3, cv2.LINE_AA)
+        return f
+
+    def _pocket(self, f, k, t):
+        if k <= 0:
+            return
+        cx, cy, ax, ay = 360, 1092, int(230 * k), int(50 * k)
+        cv2.ellipse(f, (cx, cy), (ax + 6, ay + 6), 0, 0, 360, (12, 40, 52), -1, cv2.LINE_AA)
+        cv2.ellipse(f, (cx, cy), (ax, ay), 0, 0, 360, (24, 92, 110), -1, cv2.LINE_AA)
+        ti = self.ev.get("iron", 1.0)
+        if t >= ti:
+            kk = clamp01((t - ti) / 0.4)
+            for u, v, iron in self.dots:
+                x, y = cx + u * ax * 0.85, cy + v * ay * 0.7
+                if (u * u + v * v) > 1:
+                    continue
+                c = (214, 110, 50) if iron else (235, 245, 255)
+                r = 5 if iron else 3
+                tw = 0.6 + 0.4 * math.sin(t * 8 + u * 9)
+                cv2.circle(f, (int(x), int(y)), max(1, int(r * kk * (0.8 + 0.3 * tw))), c, -1, cv2.LINE_AA)
+
+    def _flow(self, f, k, red):
+        """Draw the first k (0..1) of the seep path; red (0..1) mixes the water color to rust."""
+        if k <= 0:
+            return
+        pts = np.asarray(self.PATH, np.float32)
+        seg = np.r_[0, np.cumsum(np.linalg.norm(np.diff(pts, axis=0), axis=1))]
+        L = seg[-1] * k
+        n = max(2, int(np.searchsorted(seg, L)) + 1)
+        sub = pts[:n].copy()
+        if n <= len(pts):
+            i = n - 1
+            r = (L - seg[i - 1]) / max(seg[i] - seg[i - 1], 1e-3)
+            sub[-1] = pts[i - 1] + (pts[i] - pts[i - 1]) * min(1, r)
+        # one smooth stroke: dark outline first, then the water; the part inside the ice stays clear
+        # and only water that reached the air (beyond the front face, path index >= 4) turns red
+        ipts = np.round(sub).astype(np.int32)
+        cv2.polylines(f, [ipts], False, (16, 30, 40), 20, cv2.LINE_AA)
+        inside, outside = ipts[:5], ipts[4:]
+        cv2.polylines(f, [inside], False, TEAL, 13, cv2.LINE_AA)
+        if len(outside) >= 2:
+            col = tuple(int(a * (1 - red) + b * red) for a, b in zip(TEAL, RUST))
+            cv2.polylines(f, [outside], False, col, 14, cv2.LINE_AA)
+        if k >= 0.999:  # puddle on the lake ice
+            col = tuple(int(a * (1 - red) + b * red) for a, b in zip(TEAL, RUST))
+            cv2.ellipse(f, (930, 1106), (110, 14), 0, 0, 360, col, -1, cv2.LINE_AA)
+            if red > 0:
+                glow = f.copy()
+                cv2.ellipse(glow, (900, 1080), (150, 70), 0, 0, 360, RUST, -1, cv2.LINE_AA)
+                glow = cv2.GaussianBlur(glow, (0, 0), 30)
+                cv2.addWeighted(glow, 0.35 * red, f, 1 - 0.35 * red, 0, f)
+
+    def _rust(self, t):
+        f = self.static.copy()
+        over(f, self.t_glacier, 330, 540, alpha=ease_out(t / 0.3))
+        kp = back_out(t / 0.35)
+        self._pocket(f, kp, t)
+        ti, tf = self.ev.get("iron", 1.0), self.ev.get("flow", 2.1)
+        to, tr = self.ev.get("oxygen", 3.1), self.ev.get("red", 3.9)
+        over(f, self.p_trap if t < ti else self.p_brine, 360, 990, scale=back_out((t - 0.25) / 0.3))
+        kf = ease_in_out((t - tf) / 0.75)
+        red = ease_in_out((t - tr) / 0.5)
+        self._flow(f, kf, red)
+        if t >= to:  # oxygen bubbles drift toward the outflow
+            ko = clamp01((t - to) / 0.4)
+            for bx, by, ph, r in self.bubbles:
+                x = bx - 40 * ko + 8 * math.sin(t * 3 + ph)
+                y = by + 6 * math.cos(t * 2.5 + ph)
+                cv2.circle(f, (int(x), int(y)), int(r * ko), (170, 225, 255), 3, cv2.LINE_AA)
+            over(f, self.t_o2, 1000, 940, alpha=ko)
+            over(f, self.p_o2, 900, 820, scale=back_out((t - to) / 0.3))
+        if t >= tr:
+            over(f, self.p_red, 820, 1220, scale=back_out((t - tr - 0.15) / 0.3))
+        z = 1.0 + 0.05 * ease_in_out(t / 5.0)
+        return zoom_frame(f, z, 760, 1000)
+
+    # --- microbes phase ---------------------------------------------------------------------------
+    @staticmethod
+    def _x(size):
+        img = np.zeros((size, size, 4), np.uint8)
+        for a, b in (((8, 8), (size - 8, size - 8)), ((size - 8, 8), (8, size - 8))):
+            cv2.line(img, a, b, (255, 59, 48, 255), 9, cv2.LINE_AA)
+        return img
+
+    def _pool(self):
+        f = background()
+        f = (f.astype(np.float32) * 0.6).astype(np.uint8)
+        yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+        d = np.sqrt(((xx - 540) / 380) ** 2 + ((yy - 900) / 360) ** 2)
+        inside = np.clip((1.0 - d) * 40, 0, 1)[..., None]
+        shade = np.clip(1.15 - d * 0.8, 0.25, 1)[..., None]
+        water = np.array([22, 84, 100], np.float32) * shade
+        f = (water * inside + f * (1 - inside)).astype(np.uint8)
+        cv2.ellipse(f, (540, 900), (380, 360), 0, 0, 360, (60, 140, 160), 4, cv2.LINE_AA)
+        return f
+
+    def _microbes(self, t):
+        f = self.pool.copy()
+        for x, y, ph in self.specks:   # drifting iron/salt specks
+            cv2.circle(f, (int(x + 10 * math.sin(t * 0.8 + ph)), int(y - 12 * t % 30)), 2, (150, 110, 80), -1)
+        tl, tx = self.ev.get("nolight", 1.0), self.ev.get("noox", 1.25)
+        for tt, pill, x in ((tl, self.p_light, 290), (tx, self.p_ox, 760)):
+            k = back_out((t - tt) / 0.3)
+            if k > 0:
+                over(f, pill, x, 470, scale=k)
+                over(f, self.x_small, x - pill.shape[1] / 2 - 22, 470, scale=k)
+        tb = self.ev.get("bugs", 2.4)
+        if t >= tb:
+            glow = np.zeros_like(f)
+            core = f.copy()
+            for b in self.bugs:
+                k = back_out((t - tb - b["delay"]) / 0.3)
+                if k <= 0.08:
+                    continue
+                x = b["x"] + 14 * math.sin(t * 1.3 + b["ph"])
+                y = b["y"] + 10 * math.cos(t * 1.1 + b["ph"])
+                a = b["a"] + 0.4 * math.sin(t * 0.9 + b["ph"])
+                for img, extra in ((glow, 8), (core, 0)):
+                    if b["rod"]:
+                        L = b["L"] * k / 2
+                        p0 = (int(x - L * math.cos(a)), int(y - L * math.sin(a)))
+                        p1 = (int(x + L * math.cos(a)), int(y + L * math.sin(a)))
+                        cv2.line(img, p0, p1, b["col"], max(1, int(2 * b["r"] * k)) + extra, cv2.LINE_AA)
+                    else:
+                        cv2.circle(img, (int(x), int(y)), max(1, int(b["r"] * k)) + extra // 2, b["col"], -1, cv2.LINE_AA)
+            glow = cv2.GaussianBlur(glow, (0, 0), 12)
+            f = cv2.add(core, (glow * 0.8).astype(np.uint8))
+        tc = self.ev.get("count", 3.0)
+        if t >= tc:
+            over(f, self.p_count, 540, 1215, scale=back_out((t - tc) / 0.3))
+        z = 1.0 + 0.04 * ease_in_out(t / 5.0)
+        return zoom_frame(f, z, 540, 900)
+
+    def frame(self, t):
+        return self._rust(t) if self.phase == "rust" else self._microbes(t)
+
+
+KINDS = {"heights": Heights, "globe": Globe, "glacier": Glacier}
 
 
 class DiagramShot:

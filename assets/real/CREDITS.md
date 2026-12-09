@@ -18,3 +18,10 @@
 
 ## assets/icons/
 - `subscribe.png`, `like.png`: `tools/make_icons.js`로 렌더링. "구독" 글자는 Pretendard Black(SIL OFL 1.1), 👍 모양은 Material Design Icons by Pictogrammers "thumb-up" (Apache 2.0).
+
+## #03 블러드 폴스 (모두 퍼블릭 도메인, 미국 국립과학재단 NSF / U.S. Antarctic Program)
+- `bloodfalls_rejcek_nsf_pd.jpg`: "Blood Falls by Peter Rejcek.jpg", Peter Rejcek / NSF, Wikimedia Commons
+- `bloodfalls_aerial_rejcek_nsf_pd.jpg`: "Blood Falls aerial view 2013-12-21.jpg", Peter Rejcek / NSF, Wikimedia Commons
+- `bloodfalls_2010_rejcek_nsf_pd.jpg`: "Blood Falls 2010-12-14.jpg", Peter Rejcek / NSF, Wikimedia Commons
+- `bloodfalls_valley_west_nsf_pd.jpg`: "Blood Falls 2010 01.jpg", Peter West / NSF, Wikimedia Commons
+- 모두 1920px 썸네일로 받음. 퍼블릭 도메인이라 표기 의무는 없지만 화면과 설명란에 표기.
