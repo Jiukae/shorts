@@ -731,6 +731,8 @@ def main():
     chunks = caption_chunks(tl, cfg, skip_lines=skip)
     for c in chunks:
         c["img"] = fit_width(render_text_line(c["words"], FONT_CAP, 92, 11), 900)
+    if chunks and not cfg.get("endcard"):   # no end card: the last caption stays up until the end
+        chunks[-1]["end"] = pl["duration"] + 1
     hook = hook_lines(cfg) if hook_id else []
     hook_end = next(l["end"] for l in tl["lines"] if l["id"] == hook_id) + 0.05 if hook_id else 0
     hook_h = sum(i.height - 24 for i in hook) + 24 if hook else 0
