@@ -25,3 +25,7 @@
 - `bloodfalls_2010_rejcek_nsf_pd.jpg`: "Blood Falls 2010-12-14.jpg", Peter Rejcek / NSF, Wikimedia Commons
 - `bloodfalls_valley_west_nsf_pd.jpg`: "Blood Falls 2010 01.jpg", Peter West / NSF, Wikimedia Commons
 - 모두 1920px 썸네일로 받음. 퍼블릭 도메인이라 표기 의무는 없지만 화면과 설명란에 표기.
+
+## #04 겨울이 추운 진짜 이유는? (모두 퍼블릭 도메인, NASA)
+- `earth_bluemarble_nasa_pd.jpg`: "Land ocean ice cloud hires.jpg", NASA Goddard Space Flight Center Blue Marble, Wikimedia Commons (3840px 썸네일). 3D 지구의 낮 쪽 지도
+- `earth_citylights2012_nasa_pd.jpg`: "City Lights 2012 - Flat map.jpg", NASA Earth Observatory (Suomi NPP, 2012), Wikimedia Commons (3840px 썸네일, JPEG 품질 92로 다시 저장). 3D 지구의 밤 쪽 도시 불빛

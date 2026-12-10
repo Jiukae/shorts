@@ -709,6 +709,9 @@ def main():
         if s["type"] == "diagram":
             from diagrams import DiagramShot
             sources.append(DiagramShot(s))
+        elif s["type"] == "space":
+            from space3d import SpaceShot
+            sources.append(SpaceShot(s))
         elif s["type"] == "photo":
             sources.append(PhotoShot(s))
         elif s["type"] == "quiz":
