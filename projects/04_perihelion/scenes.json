@@ -11,6 +11,7 @@
   "gap_sec": 0.06
  },
  "tail": 0.45,
+ "bgm": false,
  "caption_replace": {
   "3퍼센트": "3%",
   "23.4도": "23.4°"

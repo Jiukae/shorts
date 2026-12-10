@@ -2,6 +2,8 @@
 
 Everything here is synthesized from scratch with numpy, so there is no music licensing issue.
 Usage: python tools/audio.py <project_dir>
+"bgm": false in scenes.json leaves the music out (narration + sound effects only), e.g. when
+music is added later in the YouTube editor.
 Needs build/narration.wav and build/cuts.json (written by render.py --plan).
 Writes build/mix.wav (48 kHz stereo, loudness-normalized to about -14 LUFS later by ffmpeg).
 """
@@ -155,7 +157,8 @@ def main():
     n = int(total * SR)
     voice = np.pad(voice, (0, max(0, n - len(voice))))[:n]
 
-    music = bgm(total)
+    cfg = json.loads((proj / "scenes.json").read_text())
+    music = bgm(total) if cfg.get("bgm", True) else np.zeros(n)
     # duck the music under the voice (simple envelope follower)
     env = np.abs(voice)
     k = int(0.15 * SR)

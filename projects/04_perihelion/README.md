@@ -4,6 +4,7 @@
 - 미리보기 컷 시트: [`output/04_perihelion_v2_contact.jpg`](../../output/04_perihelion_v2_contact.jpg)
 - 이전 버전: `output/04_perihelion_v1.mp4` (평면 도표, 22.6초)
 - 음성: `ko-KR-InJoonNeural`, 피치 -2Hz, 속도 +30%, 문장 사이 0.06초
+- 소리: 내레이션 + 효과음(휙·쿵·띵)만. 직접 만든 배경음악은 뺌(`"bgm": false`). 배경음악은 업로드할 때 YouTube 오디오 보관함에서 추가
 
 ## v2에서 바꾼 것 (피드백 반영)
 
@@ -58,7 +59,7 @@
 ## 3. 사용한 자료와 라이선스
 - 지구 낮 지도: NASA Goddard Space Flight Center "Blue Marble" (`assets/real/earth_bluemarble_nasa_pd.jpg`, Wikimedia Commons "Land ocean ice cloud hires.jpg", 3840px 썸네일). **퍼블릭 도메인**
 - 지구 밤 지도: NASA Earth Observatory "Earth at Night 2012" (`assets/real/earth_citylights2012_nasa_pd.jpg`, Wikimedia Commons "City Lights 2012 - Flat map.jpg", 3840px 썸네일). **퍼블릭 도메인**
-- 3D 렌더링, 태양, 별, 글자(`tools/space3d.py`), 배경음악·효과음(`tools/audio.py`)은 모두 코드로 직접 만듦
+- 3D 렌더링, 태양, 별, 글자(`tools/space3d.py`), 효과음(`tools/audio.py`)은 모두 코드로 직접 만듦. 배경음악은 영상 파일에 없음
 - 폰트: Pretendard, Black Han Sans (SIL OFL 1.1)
 - AI로 생성한 장면 없음
 
