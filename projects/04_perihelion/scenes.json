@@ -1,0 +1,195 @@
+{
+ "title": [
+  "겨울이 추운",
+  "진짜 이유는?"
+ ],
+ "title_delay": 2.0,
+ "voice": {
+  "name": "ko-KR-InJoonNeural",
+  "rate": "+30%",
+  "pitch": "-2Hz",
+  "gap_sec": 0.06
+ },
+ "tail": 0.45,
+ "caption_replace": {
+  "3퍼센트": "3%",
+  "23.4도": "23.4°"
+ },
+ "hook": {
+  "instant": true,
+  "lines": [
+   [
+    "한겨울에,",
+    190,
+    true
+   ],
+   [
+    "지구는 태양과",
+    104,
+    false
+   ],
+   [
+    "가장 가깝습니다",
+    118,
+    false
+   ]
+  ]
+ },
+ "lines": [
+  {
+   "id": "L1",
+   "text": "한겨울에, 지구는 태양과 가장 가깝습니다.",
+   "highlight": [
+    "한겨울에"
+   ],
+   "pauses": {
+    "한겨울에,": 0.15
+   }
+  },
+  {
+   "id": "L2",
+   "text": "그런데 왜 이렇게 추울까요?",
+   "highlight": [
+    "왜",
+    "추울까요"
+   ]
+  },
+  {
+   "id": "L3",
+   "text": "가장 가까울 때와 가장 멀 때의 거리 차이는, 고작 3퍼센트거든요.",
+   "highlight": [
+    "3퍼센트"
+   ],
+   "pauses": {
+    "차이는,": 0.15
+   }
+  },
+  {
+   "id": "L4",
+   "text": "겨울이 추운 진짜 이유는, 지구가 23.4도 기울어 있기 때문이에요.",
+   "highlight": [
+    "23.4도",
+    "기울어"
+   ],
+   "pauses": {
+    "이유는,": 0.15
+   }
+  },
+  {
+   "id": "L5",
+   "text": "기울어진 쪽은 햇빛이 비스듬히 들어와서, 같은 햇빛이 넓게 퍼지고 낮도 짧아져요.",
+   "highlight": [
+    "비스듬히",
+    "넓게",
+    "짧아져요"
+   ],
+   "pauses": {
+    "들어와서,": 0.15
+   }
+  },
+  {
+   "id": "L6",
+   "text": "그래서 가장 가까운 1월에 한국은 한겨울이고, 가장 먼 7월 초에는 한여름이죠.",
+   "highlight": [
+    "1월에",
+    "7월",
+    "한겨울이고",
+    "한여름이죠"
+   ],
+   "pauses": {
+    "한겨울이고,": 0.12
+   }
+  },
+  {
+   "id": "L7",
+   "text": "이번에 지구가 태양과 가장 가까워지는 날은, 1월 3일입니다.",
+   "highlight": [
+    "1월",
+    "3일입니다"
+   ],
+   "pauses": {
+    "날은,": 0.3
+   }
+  }
+ ],
+ "shots": [
+  {
+   "id": "s1",
+   "line": "L1",
+   "word": 0,
+   "type": "diagram",
+   "kind": "orbit",
+   "phase": "hook",
+   "events": {
+    "q": "L2:추울까요"
+   }
+  },
+  {
+   "id": "s2",
+   "line": "L3",
+   "word": 0,
+   "type": "diagram",
+   "kind": "orbit",
+   "phase": "distance",
+   "events": {
+    "gap": "3퍼센트"
+   },
+   "sfx": {
+    "gap": "ding"
+   }
+  },
+  {
+   "id": "s3",
+   "line": "L4",
+   "word": 0,
+   "type": "diagram",
+   "kind": "tilt",
+   "phase": "tilt",
+   "events": {
+    "tilt": "기울어"
+   },
+   "sfx": {
+    "tilt": "thud"
+   }
+  },
+  {
+   "id": "s4",
+   "line": "L5",
+   "word": 0,
+   "type": "diagram",
+   "kind": "tilt",
+   "phase": "beams",
+   "events": {
+    "slant": "비스듬히",
+    "spread": "넓게",
+    "short": "낮도"
+   }
+  },
+  {
+   "id": "s5",
+   "line": "L6",
+   "word": 0,
+   "type": "diagram",
+   "kind": "orbit",
+   "phase": "months",
+   "events": {
+    "jan": "1월에",
+    "jul": "7월"
+   }
+  },
+  {
+   "id": "s6",
+   "line": "L7",
+   "word": 0,
+   "type": "diagram",
+   "kind": "orbit",
+   "phase": "date",
+   "events": {
+    "date": "1월"
+   },
+   "sfx": {
+    "date": "thud"
+   }
+  }
+ ]
+}

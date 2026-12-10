@@ -9,6 +9,8 @@ Kinds and phases
   globe    spin   - Earth turns on its axis; event "bulge" swells the equator (exaggerated)
            peak   - bulged Earth; event "pop" raises a mystery mountain on the equator
            distance - lines from the centre to both summits; event "badge" zooms in on the gap
+  orbit    hook / distance / months / date - Earth-Sun distance and the seasons (#04)
+  tilt     tilt / beams - the 23.4 degree axis and sunlight spreading at a slant (#04)
   glacier  rust   - Blood Falls cross-section: trapped brine seeps out, meets oxygen, turns red
            microbes - close-up of the dark brine: no light / no oxygen badges, glowing microbes, "17종"
 
@@ -726,7 +728,333 @@ class Glacier:
         return self._rust(t) if self.phase == "rust" else self._microbes(t)
 
 
-KINDS = {"heights": Heights, "globe": Globe, "glacier": Glacier}
+
+# ----------------------------------------------------------------------------- seasons (orbit, tilt)
+ORANGE = (255, 150, 40)
+ICE = (60, 130, 215)
+
+
+def earth_sprite(R, snow=0.0, warm=0.0, seed=3):
+    """Shaded Earth (ocean, smooth-noise continents). snow: 0..1 polar caps, warm: greener / drier land."""
+    n = 2 * R
+    yy, xx = np.mgrid[0:n, 0:n].astype(np.float32)
+    u, v = (xx + 0.5) / R - 1, (yy + 0.5) / R - 1
+    r2 = u * u + v * v
+    z = np.sqrt(np.clip(1 - r2, 0, 1))
+    L = np.array([-0.6, -0.4, 0.69]); L /= np.linalg.norm(L)
+    k = (0.28 + 0.72 * np.clip(u * L[0] + v * L[1] + z * L[2], 0, 1))[..., None]
+    rng = np.random.default_rng(seed)
+    noise = cv2.GaussianBlur(rng.standard_normal((n, n)).astype(np.float32), (0, 0), max(2.0, R * 0.17))
+    noise = (noise - noise.mean()) / (noise.std() + 1e-6)
+    land = np.clip((noise - 0.3) * 3.0, 0, 1)[..., None]
+    ocean = np.array([16, 56, 138]) * (1 - k) + np.array([64, 156, 238]) * k
+    green = np.array([74, 150, 84]) * (1 - warm) + np.array([150, 176, 58]) * warm
+    col = ocean * (1 - land) + green * land * (0.45 + 0.55 * k)
+    if snow > 0:
+        cap = np.clip(((-v) - (1 - 0.62 * snow)) / 0.1, 0, 1)[..., None]
+        bot = np.clip((v - (1 - 0.30 * snow)) / 0.1, 0, 1)[..., None]
+        m = np.maximum(cap, bot)
+        col = col * (1 - m) + np.array([246, 250, 255]) * (0.55 + 0.45 * k) * m
+    rim = np.clip((np.sqrt(r2) - 0.84) / 0.16, 0, 1)[..., None]
+    col = col * (1 - 0.4 * rim) + np.array([150, 210, 255]) * 0.4 * rim
+    alpha = np.clip((1 - np.sqrt(r2)) * R, 0, 1) * 255
+    return np.dstack([np.clip(col, 0, 255), alpha]).astype(np.uint8)
+
+
+def sun_sprite(R):
+    """Glowing Sun: bright core of radius R and a soft halo out to 2.5 R."""
+    S = int(R * 5)
+    c = S / 2
+    yy, xx = np.mgrid[0:S, 0:S].astype(np.float32)
+    d = np.hypot(xx - c, yy - c) / R
+    core = np.clip((1.0 - d) * R * 0.5 + 0.5, 0, 1)
+    glow = 0.7 * np.exp(-np.maximum(d - 1.0, 0) * 1.5) * np.clip((2.5 - d) / 0.6, 0, 1)
+    a = np.maximum(core, glow * (d > 0.9))
+    t = np.clip(d, 0, 1.15)[..., None]
+    col = np.array([255, 247, 196]) * (1 - t) + np.array([255, 150, 28]) * t
+    return np.dstack([col, a * 255]).clip(0, 255).astype(np.uint8)
+
+
+def snowflake(size=54, color=(255, 255, 255)):
+    img = np.zeros((size, size, 4), np.uint8)
+    c = size / 2
+    for k in range(6):
+        a = k * math.pi / 3
+        e = (int(c + size * 0.44 * math.cos(a)), int(c + size * 0.44 * math.sin(a)))
+        cv2.line(img, (int(c), int(c)), e, color + (255,), 4, cv2.LINE_AA)
+        b = (c + size * 0.26 * math.cos(a), c + size * 0.26 * math.sin(a))
+        for sg in (-1, 1):
+            q = (int(b[0] + size * 0.15 * math.cos(a + sg * 0.9)), int(b[1] + size * 0.15 * math.sin(a + sg * 0.9)))
+            cv2.line(img, (int(b[0]), int(b[1])), q, color + (255,), 3, cv2.LINE_AA)
+    return img
+
+
+class Orbit:
+    """Earth-Sun distance diagrams.
+    hook     - the Sun right next to a snowy Earth ("closest in mid-winter"); event q: a "?" and shivering
+    distance - the real orbit drawn to scale (nearly a circle) with both distances; event gap: "3%" badge
+    months   - January (near, winter) vs July (far, summer); events jan, jul
+    date     - like hook, ending on the perihelion date; event date (the same picture as the first frame,
+               so the video loops smoothly)"""
+    SUN_X, EARTH_X, MID_Y = 150, 790, 740
+    A, CX, CY, E = 330, 540, 760, 0.0167      # orbit radius (px), centre, eccentricity of the real orbit
+
+    def __init__(self, shot):
+        self.phase = shot.get("phase", "hook")
+        self.ev = shot.get("event_t", {})
+        ph = self.phase
+        if ph in ("hook", "date"):
+            self.sun = sun_sprite(150)
+            self.earth = earth_sprite(130, snow=1.0)
+            self.flake = snowflake(54)
+            self.p_near = pill_img("가장 가까움!", 54)
+            self.p_winter = pill_img("한겨울", 56, fg=WHITE, bg=ICE)
+            self.p_q = pill_img("?", 74)
+            self.p_date = pill_img("1월 3일 · 가장 가까운 날", 54)
+        elif ph == "distance":
+            self.sun = sun_sprite(40)
+            self.earth = earth_sprite(36, seed=4)
+            self.p_jan = pill_img("1월", 58, fg=WHITE, bg=ICE)
+            self.p_jul = pill_img("7월", 58, fg=DARK, bg=ORANGE)
+            self.t_near = text_img("1억 4,710만 km", 46)
+            self.t_far = text_img("1억 5,210만 km", 46)
+            self.p_gap = pill_img("거리 차이는 고작 3%", 62)
+            self.t_note = text_img("※ 실제 비율대로 그린 지구 궤도 (거의 원!)", 34, (205, 215, 230), F_XB, stroke=3)
+        else:   # months
+            self.sun = sun_sprite(46)
+            self.e_jan = earth_sprite(110, snow=1.0, seed=3)
+            self.e_jul = earth_sprite(110, warm=1.0, seed=3)
+            self.p_jan = pill_img("1월", 64, fg=WHITE, bg=ICE)
+            self.p_jul = pill_img("7월", 64, fg=DARK, bg=ORANGE)
+            self.t_win = text_img("한겨울", 84, (160, 210, 255))
+            self.t_sum = text_img("한여름", 84, (255, 190, 90))
+            self.t_near = text_img("가장 가까움", 50)
+            self.t_far = text_img("가장 멈", 50)
+            self.flake = snowflake(76)
+
+    # --- shared bits ---------------------------------------------------------------------------
+    def _rays(self, f, x, y, r0, r1, t):
+        def draw(img):
+            for k in range(14):
+                a = t * 0.25 + k * 2 * math.pi / 14
+                cv2.line(img, (int(x + r0 * math.cos(a)), int(y + r0 * math.sin(a))),
+                         (int(x + r1 * math.cos(a)), int(y + r1 * math.sin(a))), (255, 200, 80), 10, cv2.LINE_AA)
+        blend_layer(f, draw, 0.25)
+
+    # --- phases --------------------------------------------------------------------------------
+    def _near(self, t, date=False):
+        f = background()
+        sx, ex, my = self.SUN_X, self.EARTH_X, self.MID_Y
+        self._rays(f, sx, my, 190, 300, t)
+        over(f, self.sun, sx, my, scale=1.0 + 0.012 * math.sin(t * 2.5))
+        tq = self.ev.get("q", 1e9)
+        shiver = 4 * math.sin(t * 55) * clamp01(1 - (t - tq) / 1.4) if t >= tq else 0.0
+        over(f, self.earth, ex + shiver, my)
+        for i in range(8):   # snowflakes drifting down around the Earth
+            x = ex + (i - 3.5) * 52 + 14 * math.sin(t * 1.5 + i)
+            y = 520 + ((t * 70 + i * 83) % 400)
+            a = min(1.0, (y - 520) / 40, (920 - y) / 40)
+            over(f, self.flake, x, y, alpha=0.9 * a)
+        arrow(f, (485, my), (330, my), (255, 255, 255), 5, 24)
+        arrow(f, (485, my), (645, my), (255, 255, 255), 5, 24)
+        over(f, self.p_near, 485, my - 100)
+        over(f, self.p_winter, ex, my - 190)
+        if t >= tq:
+            over(f, self.p_q, ex + 150, my - 150, scale=back_out((t - tq) / 0.25))
+        if date:
+            td = self.ev.get("date", 1e9)
+            if t >= td:
+                k = t - td
+                drop = 1 - ease_out(k / 0.25)
+                over(f, self.p_date, 540, my + 215 - 150 * drop, scale=back_out(k / 0.3))
+                if k > 0.15:
+                    r = int(150 + 70 * ((k - 0.15) % 0.9 / 0.9))
+                    lay = f.copy()
+                    cv2.circle(lay, (ex, my), r, YELLOW, 6, cv2.LINE_AA)
+                    a = 1 - ((k - 0.15) % 0.9 / 0.9)
+                    cv2.addWeighted(lay, a, f, 1 - a, 0, f)
+        return zoom_frame(f, 1.0 + 0.04 * ease_in_out(t / 5.0), 540, 800)
+
+    def _hook(self, t):
+        return self._near(t)
+
+    def _date(self, t):
+        return self._near(t, date=True)
+
+    def _orbit_points(self, k, a=None):
+        a = self.A if a is None else a
+        return [(self.CX + a * math.cos(th), self.CY + a * math.sin(th))
+                for th in np.linspace(math.pi, math.pi + 2 * math.pi * k, 200)]
+
+    def _distance(self, t):
+        f = background()
+        A, CX, CY = self.A, self.CX, self.CY
+        sun_xy = (CX - self.E * A, CY)
+        k = ease_out(t / 0.8)
+        if k > 0.02:
+            dashed_polyline(f, self._orbit_points(k), (170, 200, 235), 4, 18, 12)
+        over(f, self.sun, sun_xy[0], sun_xy[1], scale=back_out((t - 0.15) / 0.3))
+        left, right = (CX - A, CY), (CX + A, CY)
+        for tt, xy in ((0.55, left), (0.7, right)):
+            over(f, self.earth, xy[0], xy[1], scale=back_out((t - tt) / 0.3))
+        kl = ease_out((t - 1.0) / 0.4)
+        if kl > 0:
+            for xy, col in ((left, (255, 255, 255)), (right, (255, 255, 255))):
+                p1 = (sun_xy[0] + (xy[0] - sun_xy[0]) * kl, CY)
+                cv2.line(f, (int(sun_xy[0]), CY), (int(p1[0]), CY), col, 4, cv2.LINE_AA)
+            over(f, self.p_jan, left[0], CY - 100, alpha=kl)
+            over(f, self.p_jul, right[0], CY - 100, alpha=kl)
+            over(f, self.t_near, left[0], CY + 100, alpha=kl)
+            over(f, self.t_far, right[0], CY + 100, alpha=kl)
+        tg = self.ev.get("gap", 2.0)
+        if t >= tg:
+            over(f, self.p_gap, 540, CY + 215, scale=back_out((t - tg) / 0.3))
+        over(f, self.t_note, 540, CY + A + 70, alpha=ease_out((t - 1.2) / 0.4))
+        return zoom_frame(f, 1.0 + 0.03 * ease_in_out(t / 4.0), 540, 800)
+
+    def _months(self, t):
+        f = background()
+        A, CX, CY = 340, self.CX, self.CY
+        dashed_polyline(f, self._orbit_points(1.0, A), (130, 160, 200), 3, 18, 12)
+        over(f, self.sun, CX, CY, scale=back_out(t / 0.3))
+        tj, tl = self.ev.get("jan", 0.8), self.ev.get("jul", 2.4)
+        left, right = (CX - A, CY), (CX + A, CY)
+        kj, kl = back_out((t - tj) / 0.3), back_out((t - tl) / 0.3)
+        if kj > 0:
+            cv2.line(f, (int(CX - 70), CY), (int(left[0] + 120), CY), (255, 255, 255), 4, cv2.LINE_AA)
+            over(f, self.e_jan, left[0], CY, scale=kj)
+            over(f, self.p_jan, left[0], CY - 190, scale=kj)
+            over(f, self.t_near, left[0], CY + 165, scale=kj)
+            over(f, self.t_win, left[0], CY + 250, scale=kj)
+            over(f, self.flake, left[0] + 170, CY + 250, scale=kj)
+        if kl > 0:
+            cv2.line(f, (int(CX + 70), CY), (int(right[0] - 120), CY), (255, 255, 255), 4, cv2.LINE_AA)
+            over(f, self.e_jul, right[0], CY, scale=kl)
+            over(f, self.p_jul, right[0], CY - 190, scale=kl)
+            over(f, self.t_far, right[0], CY + 165, scale=kl)
+            over(f, self.t_sum, right[0], CY + 250, scale=kl)
+        return zoom_frame(f, 1.0 + 0.03 * ease_in_out(t / 4.0), 540, 800)
+
+    def frame(self, t):
+        return getattr(self, "_" + self.phase)(t)
+
+
+class Tilt:
+    """Why winter is cold.
+    tilt  - the Earth's axis leans 23.4 degrees; event tilt: the axis swings out and the angle appears
+    beams - the same sunlight spreads over a small patch when it hits straight and over a wide patch when
+            it hits at a slant; events slant, spread, short ("낮도 짧아져요")"""
+    THETA = 23.4
+    EC, ER = (700, 780), 190
+
+    def __init__(self, shot):
+        self.phase = shot.get("phase", "tilt")
+        self.ev = shot.get("event_t", {})
+        if self.phase == "tilt":
+            self.earth = earth_sprite(self.ER, snow=0.5, seed=5)
+            self.sun = sun_sprite(120)
+            self.t_deg = text_img(f"{self.THETA}°", 80, YELLOW)
+            self.p_axis = pill_img("자전축", 54, fg=WHITE, bg=(70, 80, 110))
+            self.p_ref = text_img("수직선", 40, (200, 210, 225), F_XB, stroke=4)
+        else:
+            self.sun = sun_sprite(34)
+            self.t_straight = text_img("곧게 비추면", 48)
+            self.t_hot = text_img("좁게 모여 뜨거움", 50, YELLOW)
+            self.t_slant = text_img("비스듬히 비추면", 48)
+            self.t_weak = text_img("넓게 퍼져 약함", 50, (160, 210, 255))
+            self.p_short = pill_img("낮도 짧아져요", 58)
+            self.t_same = text_img("같은 햇빛, 더 넓은 면적", 46, WHITE)
+
+    def _tilt(self, t):
+        f = background()
+        cx, cy = self.EC
+        R = self.ER
+        over(f, self.sun, 40, cy, scale=1.0 + 0.012 * math.sin(t * 2.5))
+        for dy in (-150, -75, 0, 75, 150):   # parallel sunlight
+            hx = cx - math.sqrt(R * R - dy * dy) - 14
+            arrow(f, (240, cy + dy), (hx, cy + dy), (255, 214, 90), 4, 18)
+        over(f, self.earth, cx, cy)
+        L = 1.5 * R
+        top, bot = (cx, cy - L), (cx, cy + L)
+        dashed_polyline(f, [top, bot], (150, 160, 180), 3, 12, 10)
+        tt = self.ev.get("tilt", 1.0)
+        k = ease_in_out((t - tt) / 0.7)
+        th = math.radians(self.THETA) * k
+        a_top = (cx + L * math.sin(th), cy - L * math.cos(th))
+        a_bot = (cx - L * math.sin(th), cy + L * math.cos(th))
+        cv2.line(f, (int(a_bot[0]), int(a_bot[1])), (int(a_top[0]), int(a_top[1])), (255, 255, 255), 7, cv2.LINE_AA)
+        cv2.circle(f, (int(a_top[0]), int(a_top[1])), 12, YELLOW, -1, cv2.LINE_AA)
+        if k > 0.05:
+            r = int(1.2 * R)
+            cv2.ellipse(f, (cx, cy), (r, r), 0, -90, -90 + math.degrees(th), YELLOW, 6, cv2.LINE_AA)
+        if k > 0.9:
+            kk = back_out((t - tt - 0.6) / 0.3)
+            mid = th / 2
+            over(f, self.t_deg, cx + 1.5 * R * math.sin(mid) + 30, cy - 1.5 * R * math.cos(mid) - 60, scale=kk)
+        over(f, self.p_axis, 450, cy + 255, alpha=ease_out((t - tt - 0.3) / 0.3))
+        over(f, self.p_ref, cx - 84, cy - L - 8)
+        return zoom_frame(f, 1.0 + 0.03 * ease_in_out(t / 4.0), 600, 800)
+
+    def _beams(self, t):
+        f = background()
+        GY, W_BEAM, PHI = 910, 120, math.radians(52)
+        cv2.rectangle(f, (50, GY), (1030, GY + 34), (214, 230, 246), -1)
+        cv2.rectangle(f, (50, GY + 34), (1030, GY + 62), (112, 140, 176), -1)
+        # beam 1: straight down; beam 2: slanted
+        d1, d2 = np.array([0.0, 1.0]), np.array([math.sin(PHI), math.cos(PHI)])
+        n1, n2 = np.array([1.0, 0.0]), np.array([math.cos(PHI), -math.sin(PHI)])
+        s1 = np.array([230.0, 590.0])
+        s2 = np.array([430.0, 640.0])
+
+        def beam(src, d, n, k, patch_col, label_alpha):
+            """k: 0..1 grows from the source to the ground; returns the patch (x0, x1) on the ground."""
+            ends = []
+            for p in (src, src + n * W_BEAM):
+                s_ground = (GY - p[1]) / d[1]
+                ends.append(p + d * s_ground)
+            starts = [src, src + n * W_BEAM]
+            poly = np.array([starts[0], starts[1], starts[1] + (ends[1] - starts[1]) * k,
+                             starts[0] + (ends[0] - starts[0]) * k], np.int32)
+            blend_layer(f, lambda img: cv2.fillPoly(img, [poly], (255, 226, 110), cv2.LINE_AA), 0.62)
+            for a, b in ((starts[0], ends[0]), (starts[1], ends[1])):
+                cv2.line(f, tuple(a.astype(int)), tuple((a + (b - a) * k).astype(int)), (255, 236, 150), 3, cv2.LINE_AA)
+            x0, x1 = sorted((ends[0][0], ends[1][0]))
+            if k >= 0.999:
+                cv2.line(f, (int(x0), GY - 3), (int(x1), GY - 3), patch_col, 14, cv2.LINE_AA)
+            return x0, x1
+
+        k1 = ease_out((t - 0.2) / 0.6)
+        over(f, self.sun, s1[0] + W_BEAM / 2, s1[1] - 52, scale=back_out((t - 0.1) / 0.3))
+        x0a, x1a = beam(s1, d1, n1, k1, (255, 110, 40), 1)
+        if k1 >= 0.999:
+            over(f, self.t_straight, (x0a + x1a) / 2, GY + 105)
+            over(f, self.t_hot, (x0a + x1a) / 2, GY + 170)
+        ts = self.ev.get("slant", 1.6)
+        k2 = ease_out((t - ts) / 0.6)
+        if k2 > 0:
+            mid2 = s2 + n2 * W_BEAM / 2
+            over(f, self.sun, mid2[0] - d2[0] * 70, mid2[1] - d2[1] * 70, scale=back_out((t - ts) / 0.3))
+            x0b, x1b = beam(s2, d2, n2, k2, (255, 214, 120), 1)
+            if k2 >= 0.999:
+                over(f, self.t_slant, (x0b + x1b) / 2 - 10, GY + 105)
+                over(f, self.t_weak, (x0b + x1b) / 2 - 10, GY + 170)
+                tp = self.ev.get("spread", ts + 1.0)
+                if t >= tp:
+                    kk = ease_out((t - tp) / 0.3)
+                    y = GY - 36
+                    arrow(f, ((x0b + x1b) / 2, y), (x0b + 4, y), (255, 255, 255), 5, 16)
+                    arrow(f, ((x0b + x1b) / 2, y), (x1b - 4, y), (255, 255, 255), 5, 16)
+                    over(f, self.t_same, 540, GY + 245, alpha=kk)
+        tsh = self.ev.get("short", 1e9)
+        if t >= tsh:
+            over(f, self.p_short, 540, GY + 325, scale=back_out((t - tsh) / 0.3))
+        return zoom_frame(f, 1.0 + 0.025 * ease_in_out(t / 4.0), 540, 820)
+
+    def frame(self, t):
+        return self._tilt(t) if self.phase == "tilt" else self._beams(t)
+
+
+KINDS = {"heights": Heights, "globe": Globe, "glacier": Glacier, "orbit": Orbit, "tilt": Tilt}
 
 
 class DiagramShot:

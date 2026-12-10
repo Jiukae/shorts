@@ -751,6 +751,8 @@ def main():
         date_top = q_top - ec_date.height + 10
         ec_grad = bottom_gradient(date_top - 160, SAFE_BOTTOM)
     title = title_img(cfg["title"])
+    title_delay = cfg.get("title_delay", 0.0)
+    hook_instant = bool(cfg.get("hook", {}).get("instant"))   # whole hook visible from the first frame
     grad = top_gradient()
     vig = vignette()
     stamp = stamp_img()
@@ -817,16 +819,23 @@ def main():
             if 0.10 < st < 0.24:  # tiny screen shake on impact
                 dx = int(10 * math.sin(st * 120))
                 frame = np.roll(frame, dx, axis=1)
-        # top title (fixed)
-        alpha_over(frame, grad, 0, 0)
-        alpha_over(frame, title, (W - title.width) // 2, 150)
+        # top title (fixed; "title_delay" keeps the very first seconds free for the hook alone)
+        if t >= title_delay:
+            tk = ease_out(min(1.0, (t - title_delay) / 0.2)) if title_delay > 0 else 1.0
+            g = grad if tk >= 1.0 else np.dstack([grad[..., :3], (grad[..., 3] * tk).astype(np.uint8)])
+            alpha_over(frame, g, 0, 0)
+            ti = title if tk >= 1.0 else scaled(title, 0.85 + 0.15 * tk)
+            alpha_over(frame, ti, (W - ti.width) // 2, 150 + (title.height - ti.height) // 2)
         # hook: the whole first sentence, big, fully on screen within ~0.4 s
         if hook and t < hook_end:
             y = hook_top
             for j, im0 in enumerate(hook):
-                ct = t - 0.12 * j
+                ct = t + 1.0 if hook_instant else t - 0.12 * j
                 if ct >= 0:
-                    s = 0.80 + 0.20 * ease_out(min(1, ct / 0.12)) + 0.04 * math.sin(min(1, ct / 0.22) * math.pi)
+                    if hook_instant:   # no build-up: full size at frame 0, with a small punch
+                        s = 1.0 + 0.06 * (1 - ease_out(min(1, t / 0.2)))
+                    else:
+                        s = 0.80 + 0.20 * ease_out(min(1, ct / 0.12)) + 0.04 * math.sin(min(1, ct / 0.22) * math.pi)
                     im = scaled(im0, s)
                     alpha_over(frame, im, (W - im.width) // 2, y + (im0.height - im.height) // 2)
                 y += im0.height - 24
