@@ -61,6 +61,25 @@ def smoothstep(a, b, x):
     return k * k * (3 - 2 * k)
 
 
+def kf(t, keys):
+    """Camera keyframes [(time, (zoom, fx, fy)), ...], eased in and out between keys."""
+    if t <= keys[0][0]:
+        return keys[0][1]
+    for (t0, v0), (t1, v1) in zip(keys, keys[1:]):
+        if t <= t1:
+            k = ease_in_out((t - t0) / max(t1 - t0, 1e-6))
+            return tuple(a + (b - a) * k for a, b in zip(v0, v1))
+    return keys[-1][1]
+
+
+def punch(t, te, amp=0.06, dur=0.35):
+    """Quick zoom bump on an event (snaps in, eases back)."""
+    if t < te:
+        return 0.0
+    k = t - te
+    return amp * min(1.0, k / 0.05) * (1 - ease_out(k / dur))
+
+
 def body_vec(lat, lon):
     la, lo = math.radians(lat), math.radians(lon)
     return np.array([math.cos(la) * math.sin(lo), math.sin(la), math.cos(la) * math.cos(lo)], np.float32)
@@ -303,34 +322,48 @@ class SpaceShot:
         self.flake = snowflake(46)
         self.p_date = pill_img("1월 3일 · 가장 가까운 날", 56)
 
-    def _near(self, lon_face, t, date_t=None):
+    def _near(self, lon_face, t, fly=1.0, k_winter=1.0, k_near=1.0, date_t=None):
+        """fly: 0..1 Earth flying in from the upper right; k_winter / k_near: 0..1 pop of the labels."""
         f = self.bg.copy()
-        ex, ey, R = self.EARTH_HOOK
+        ex0, ey0, R0 = self.EARTH_HOOK
+        e = ease_out(fly)
+        sc = 0.22 + 0.78 * e
+        ex, ey = 1040 + (ex0 - 1040) * e, 380 + (ey0 - 380) * e
         M = rot_z(-math.radians(TILT)) @ rot_x(math.radians(8)) @ spin(lon_face)
         S = unit([-1.0, 0.02, 0.30])
         rgb, a = self.g.render(M, S)
+        if sc < 0.999:
+            n = max(8, int(rgb.shape[0] * sc))
+            rgb = cv2.resize(rgb, (n, n), interpolation=cv2.INTER_AREA)
+            a = cv2.resize(a, (n, n), interpolation=cv2.INTER_AREA)
         put(f, rgb, a, ex, ey)
+        R = R0 * sc
         img = to_u8(f)
-        sun_edge = self.SUN_HOOK[0] + self.SUN_HOOK[2] + 24
-        mid = (sun_edge + ex - R) / 2
-        arrow(img, (mid, ey), (sun_edge + 6, ey), WHITE, 5, 24)
-        arrow(img, (mid, ey), (ex - R - 18, ey), WHITE, 5, 24)
-        over(img, self.p_near, mid + 10, ey - 92)
-        kx, ky, vis = self.g.screen(M, *KOREA, ex, ey)
-        px, py = ex - 10, ey - R - 70
-        if vis:
-            cv2.line(img, (int(kx), int(ky)), (int(px), int(py + 30)), WHITE, 3, cv2.LINE_AA)
-            glow_dot(img, kx, ky, 8)
-        over(img, self.p_winter, px, py)
-        over(img, self.flake, px - self.p_winter.shape[1] / 2 - 30, py)
+        if k_near > 0:   # arrows shoot out from the middle, then the pill slams in
+            sun_edge = self.SUN_HOOK[0] + self.SUN_HOOK[2] + 24
+            mid = (sun_edge + ex0 - R0) / 2
+            kk = ease_out(k_near / 0.7)
+            arrow(img, (mid, ey0), (mid + (sun_edge + 6 - mid) * kk, ey0), WHITE, 5, 24)
+            arrow(img, (mid, ey0), (mid + (ex0 - R0 - 18 - mid) * kk, ey0), WHITE, 5, 24)
+            over(img, self.p_near, mid + 10, ey0 - 92, scale=back_out(k_near))
+        if k_winter > 0:
+            p = M @ body_vec(*KOREA)
+            kx, ky = ex + R * p[0], ey - R * p[1]
+            px, py = ex0 - 10, ey0 - R0 - 70
+            if p[2] > 0.05:
+                cv2.line(img, (int(kx), int(ky)), (int(px), int(py + 30)), WHITE, 3, cv2.LINE_AA)
+                glow_dot(img, kx, ky, 8)
+            ks = back_out(k_winter)
+            over(img, self.p_winter, px, py, scale=ks)
+            over(img, self.flake, px - self.p_winter.shape[1] / 2 - 30, py, scale=ks)
         if date_t is not None and t >= date_t:
             k = t - date_t
             drop = 1 - ease_out(k / 0.25)
-            over(img, self.p_date, 540, ey + R + 105 - 120 * drop, scale=back_out(k / 0.3))
+            over(img, self.p_date, 540, ey0 + R0 + 105 - 120 * drop, scale=back_out(k / 0.3))
             if k > 0.15:
                 ph = (k - 0.15) % 0.9 / 0.9
                 lay = img.copy()
-                cv2.circle(lay, (ex, ey), int(R + 12 + 70 * ph), YELLOW, 6, cv2.LINE_AA)
+                cv2.circle(lay, (ex0, ey0), int(R0 + 12 + 70 * ph), YELLOW, 6, cv2.LINE_AA)
                 cv2.addWeighted(lay, 1 - ph, img, ph, 0, img)
         return img
 
@@ -338,13 +371,23 @@ class SpaceShot:
     LON0 = 152.0
 
     def _hook(self, t):
-        img = self._near(self.LON0 - self.W_SPIN * t, t)
-        return zoom_frame(img, 1.0 + 0.035 * ease_in_out(t / 5.0), 600, 760)
+        # frame 0: Earth far away, camera close; 0-0.5 s Earth flies in right next to the Sun while the
+        # camera pulls back; the Korea label pops on landing, "가장 가까움!" slams in on "가장"
+        tw = max(self.ev.get("winter", 0.0), 0.42)
+        tn = self.ev.get("near", 1.4)
+        img = self._near(self.LON0 - self.W_SPIN * t, t, fly=t / 0.5, k_winter=(t - tw) / 0.3,
+                         k_near=(t - tn) / 0.3)
+        z, fx, fy = kf(t, [(0.0, (1.22, 760, 600)), (0.55, (1.0, 600, 760)), (max(self.dur, 0.6), (1.06, 640, 760))])
+        return zoom_frame(img, z + punch(t, tn, 0.06), fx, fy)
 
     def _date(self, t):
-        # spins into exactly the first frame of the hook, so the end loops into the start
-        img = self._near(self.LON0 + self.W_SPIN * (self.dur - t), t, self.ev.get("date", 0.5))
-        return zoom_frame(img, 1.0 + 0.035 * (1 - ease_in_out(t / max(self.dur, 0.1))), 600, 760)
+        # push in on Earth, punch on "1월", then back out to the hook framing so the loop restarts cleanly;
+        # the spin ends at the hook's starting angle
+        td = self.ev.get("date", 1.0)
+        img = self._near(self.LON0 + self.W_SPIN * (self.dur - t), t, date_t=td)
+        z, fx, fy = kf(t, [(0.0, (1.0, 600, 760)), (td, (1.12, 760, 720)), (td + 0.6, (1.12, 760, 720)),
+                           (max(self.dur, td + 0.7), (1.0, 600, 760))])
+        return zoom_frame(img, z + punch(t, td, 0.07), fx, fy)
 
     # --- orbit helpers -------------------------------------------------------------------------
     def proj(self, P):
@@ -399,27 +442,21 @@ class SpaceShot:
 
     def _distance(self, t):
         f = self.bg.copy()
-        k = ease_out(t / 0.8)
-        if k > 0.01:
-            pts = self.orbit_pts(0, 2 * math.pi * k, max(8, int(360 * k)))
-            glow_line(f, pts, (150, 190, 240), 2, 5, 0.85)
-        tn, tf = self.ev.get("near", 0.35), self.ev.get("far", 1.2)
+        glow_line(f, self.full_orbit, (150, 190, 240), 2, 5, 0.85)
+        tf, tg = self.ev.get("far", 0.3), self.ev.get("gap", 1.7)
         sun = self.proj((0, 0, 0))
         lon = 90 - 6 * t
-        labels = []
-        if t >= tn:
-            kn = back_out((t - tn) / 0.3)
-            x, y, g, _ = self.earth_at(f, 0.0, 56 * max(kn, 0.05), lon)
-            labels.append(("jan", x, y, g.R, ease_out((t - tn) / 0.3)))
+        x, y, g, _ = self.earth_at(f, 0.0, 56, lon)            # January Earth, there from frame 0
+        labels = [("jan", x, y, g.R, ease_out(t / 0.2))]
         if t >= tf:
-            km = ease_in_out((t - tf) / 0.65)
+            km = ease_in_out((t - tf) / 0.6)
             nu = math.pi * km
             if km < 1:   # a short fading trail behind the travelling Earth
                 trail = self.orbit_pts(max(0.0, nu - 0.9), nu, 40)
                 glow_line(f, trail, (200, 225, 255), 4, 8, 0.6)
             x, y, g, _ = self.earth_at(f, nu, 56, lon + 40 * km)
             if km >= 1:
-                labels.append(("jul", x, y, g.R, ease_out((t - tf - 0.65) / 0.3)))
+                labels.append(("jul", x, y, g.R, ease_out((t - tf - 0.6) / 0.2)))
         img = to_u8(f)
         for name, x, y, R, a in labels:   # Sun limb -> Earth limb; the distance goes under the Earth
             sgn = 1 if x > sun[0] else -1
@@ -431,11 +468,12 @@ class SpaceShot:
             over(img, pill, x, y - R - 52, alpha=a)
             hw = txt.shape[1] / 2 + 16
             over(img, txt, min(max(x, hw), W - hw), y + R + 42, alpha=a)
-        tg = self.ev.get("gap", 2.6)
         if t >= tg:
             over(img, self.p_gap, 540, 1085, scale=back_out((t - tg) / 0.3))
-        over(img, self.t_note, 540, 1180, alpha=ease_out((t - 1.0) / 0.4))
-        return zoom_frame(img, 1.0 + 0.03 * ease_in_out(t / 4.0), 540, 820)
+        over(img, self.t_note, 540, 1180, alpha=ease_out((t - tg - 0.25) / 0.3))   # after the pull-back
+        z, fx, fy = kf(t, [(0.0, (1.3, 300, 800)), (tf, (1.3, 300, 800)), (tf + 0.65, (1.3, 800, 800)),
+                           (tg - 0.15, (1.3, 800, 800)), (tg + 0.2, (1.0, 540, 820))])
+        return zoom_frame(img, z + punch(t, tg + 0.2, 0.05), fx, fy)
 
     # --- months --------------------------------------------------------------------------------
     def _init_months(self):
@@ -455,31 +493,34 @@ class SpaceShot:
     def _months(self, t):
         f = self.bg.copy()
         glow_line(f, self.orbit_pts(0, 2 * math.pi, 360), (130, 165, 215), 2, 5, 0.6)
-        tj, tl = self.ev.get("jan", 0.6), self.ev.get("jul", 2.2)
+        tj, tl = self.ev.get("jan", 0.9), self.ev.get("jul", 2.4)
+        k = back_out(t / 0.25)
         info = []
         for name, nu, te, lon in (("jan", 0.0, tj, 92 - 3 * t), ("jul", math.pi, tl, 162 - 3 * t)):
-            if t < te:
-                continue
-            k = back_out((t - te) / 0.3)
             x, y, g, M = self.earth_at(f, nu, 116 * max(k, 0.05), lon, axis=k > 0.95)
-            info.append((name, x, y, g, M, ease_out((t - te) / 0.3)))
+            info.append((name, x, y, g, M, (t - te) / 0.25))
         img = to_u8(f)
-        for name, x, y, g, M, a in info:
-            if a > 0.95:
+        for name, x, y, g, M, kl in info:
+            if k > 0.95:
                 kx, ky, vis = g.screen(M, *KOREA, x, y)
                 if vis:
                     glow_dot(img, kx, ky, 7)
                     over(img, self.t_kr, kx + (52 if name == "jan" else -52), ky - 38)
+            if kl <= 0:
+                continue
+            a, sc = ease_out(kl), back_out(kl)
             if name == "jan":
-                over(img, self.p_jan, x, y - 215, alpha=a)
+                over(img, self.p_jan, x, y - 215, scale=sc)
                 over(img, self.t_near, x, y + 180, alpha=a)
-                over(img, self.t_win, x, y + 265, alpha=a)
-                over(img, self.flake, x + 165, y + 265, alpha=a)
+                over(img, self.t_win, x, y + 265, scale=sc)
+                over(img, self.flake, x + 165, y + 265, scale=sc)
             else:
-                over(img, self.p_jul, x, y - 215, alpha=a)
+                over(img, self.p_jul, x, y - 215, scale=sc)
                 over(img, self.t_far, x, y + 180, alpha=a)
-                over(img, self.t_sum, x, y + 265, alpha=a)
-        return zoom_frame(img, 1.0 + 0.03 * ease_in_out(t / 4.0), 540, 820)
+                over(img, self.t_sum, x, y + 265, scale=sc)
+        z, fx, fy = kf(t, [(0.0, (1.0, 540, 820)), (tj - 0.25, (1.0, 540, 820)), (tj + 0.15, (1.22, 260, 840)),
+                           (tl - 0.25, (1.22, 260, 840)), (tl + 0.15, (1.22, 820, 840))])
+        return zoom_frame(img, z + punch(t, tj, 0.04) + punch(t, tl, 0.04), fx, fy)
 
     # --- tilt ----------------------------------------------------------------------------------
     TC, TR = (560, 815), 270
@@ -522,7 +563,10 @@ class SpaceShot:
         if k > 0.9:
             over(img, self.t_deg, cx + 300, cy - L + 40, scale=back_out((t - tt - 0.45) / 0.3))
         over(img, self.p_axis, cx - 250, cy + R + 95, alpha=ease_out((t - tt - 0.3) / 0.3))
-        return zoom_frame(img, 1.0 + 0.03 * ease_in_out(t / 4.0), 600, 800)
+        # pull back from a close-up, punch on the tilt and on the angle, then drift toward the angle
+        z, fx, fy = kf(t, [(0.0, (1.25, cx, cy)), (0.5, (1.0, cx, cy)), (tt + 0.5, (1.0, cx, cy)),
+                           (max(self.dur, tt + 0.6), (1.1, 640, 700))])
+        return zoom_frame(img, z + punch(t, tt, 0.05) + punch(t, tt + 0.45, 0.04), fx, fy)
 
     # --- beams ---------------------------------------------------------------------------------
     BC, BR, BW = (700, 860), 290, 0.11    # globe centre, radius, beam half-width (in R)
@@ -575,18 +619,18 @@ class SpaceShot:
         rgb, a = self.g.render(M, np.array([-1.0, 0.0, 0.0], np.float32))
         put(f, rgb, a, cx, cy)
         glow_line(f, [np.array([cx, cy]) + d * R, top], (235, 240, 250), 3, 4, 0.9)
-        kA = ease_out((t - 0.05) / 0.5)
+        kA = ease_out(t / 0.25)
         if kA > 0:
             arcA = self._beam(f, self.dA, kA, 0.9)
         ts = self.ev.get("slant", 1.0)
-        kB = ease_out((t - ts) / 0.5)
+        kB = ease_out((t - ts) / 0.35)
         if kB > 0:
             arcB = self._beam(f, self.dB, kB, 0.9)
         img = to_u8(f)
         cv2.circle(img, (int(top[0]), int(top[1])), 10, YELLOW, -1, cv2.LINE_AA)
         if kA >= 0.999:
             self._arc(img, *arcA, (255, 120, 40), 14)
-            over(img, self.t_hot, 215, cy + 90, alpha=ease_out((t - 0.5) / 0.3))
+            over(img, self.t_hot, 215, cy + 90, alpha=ease_out((t - 0.2) / 0.25))
         yB = cy - R * self.dB
         if kB > 0:
             over(img, self.p_slant, 200, yB - 85, scale=back_out((t - ts) / 0.3))
@@ -599,7 +643,7 @@ class SpaceShot:
             over(img, self.t_kr, kx + 40, ky - 60)
             if t >= tp:
                 kk = ease_out((t - tp) / 0.3)
-                over(img, self.t_weak, 215, cy - R * 0.43, alpha=kk)
+                over(img, self.t_weak, 255, cy - R * 0.43, alpha=kk)
         tsh = self.ev.get("short", 1e9)
         if t >= tsh:
             ksh = ease_out((t - tsh) / 0.4)
@@ -620,5 +664,10 @@ class SpaceShot:
                 dm, nm = (e0 + mid) / 2, (mid + e1) / 2
                 over(img, self.t_day, dm[0] - 10, dm[1] + 48)
                 over(img, self.t_night, nm[0] + 10, nm[1] - 46)
-            over(img, self.p_short, 540, cy + R + 105, scale=back_out((t - tsh) / 0.3))
-        return zoom_frame(img, 1.0 + 0.025 * ease_in_out(t / 4.0), 560, 820)
+            # the pill waits until the camera is back out, so it never lands in the bottom 15%
+            over(img, self.p_short, 540, cy + R + 105, scale=back_out((t - tsh - 0.3) / 0.3))
+        tp_ = self.ev.get("spread", ts + 1.0)
+        z, fx, fy = kf(t, [(0.0, (1.15, 560, 820)), (0.45, (1.0, 540, 820)), (tp_ - 0.1, (1.0, 540, 820)),
+                           (tp_ + 0.3, (1.35, 460, 640)), (tsh - 0.05, (1.35, 460, 640)),
+                           (tsh + 0.3, (1.0, 540, 820))])
+        return zoom_frame(img, z + punch(t, ts, 0.03), fx, fy)

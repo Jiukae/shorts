@@ -127,6 +127,8 @@ def segments(word, keys, base=WHITE, red=()):
 def caption_chunks(tl, cfg, skip_lines=()):
     """Group words into short one-line chunks (Korean shorts style: 2-3 words, <= ~10 chars)."""
     hl = {l["id"]: [strip_punct(h) for h in l.get("highlight", [])] for l in cfg["lines"]}
+    # "breaks": words after which a caption must end (keeps phrases like "1월에 한국은 한겨울" together)
+    brk = {l["id"]: set(l.get("breaks", [])) for l in cfg["lines"]}
     reds = {l["id"]: l.get("red", []) for l in cfg["lines"]}
     rep = cfg.get("caption_replace", {})
 
@@ -161,7 +163,7 @@ def caption_chunks(tl, cfg, skip_lines=()):
         phrases, cur = [], []
         for w in ln["words"]:
             cur.append(w)
-            if w["text"].endswith((",", ".", "!", "?")):
+            if w["text"].endswith((",", ".", "!", "?")) or strip_punct(w["text"]) in brk[ln["id"]]:
                 phrases.append(cur); cur = []
         if cur:
             phrases.append(cur)
@@ -756,6 +758,8 @@ def main():
     title = title_img(cfg["title"])
     title_delay = cfg.get("title_delay", 0.0)
     hook_instant = bool(cfg.get("hook", {}).get("instant"))   # whole hook visible from the first frame
+    hook_punch = cfg.get("hook", {}).get("punch", 0.06)        # size bump of the hook text at frame 0
+    cut_punch = cfg.get("cut_punch", 0.06)
     grad = top_gradient()
     vig = vignette()
     stamp = stamp_img()
@@ -786,8 +790,8 @@ def main():
         if shot["type"] == "ai":
             frame = (frame.astype(np.float32) * vig).astype(np.uint8)
         # punch-in on every cut (except the very first frame of the video)
-        if k > 0 and lt < 0.16:
-            s = 1.0 + 0.06 * (1 - ease_out(lt / 0.16))
+        if k > 0 and lt < 0.16:   # "cut_punch" in scenes.json sets the strength (default 0.06)
+            s = 1.0 + cut_punch * (1 - ease_out(lt / 0.16))
             ch, cw = int(H / s), int(W / s)
             y0, x0 = (H - ch) // 2, (W - cw) // 2
             frame = cv2.resize(frame[y0:y0 + ch, x0:x0 + cw], (W, H), interpolation=cv2.INTER_LINEAR)
@@ -836,7 +840,7 @@ def main():
                 ct = t + 1.0 if hook_instant else t - 0.12 * j
                 if ct >= 0:
                     if hook_instant:   # no build-up: full size at frame 0, with a small punch
-                        s = 1.0 + 0.06 * (1 - ease_out(min(1, t / 0.2)))
+                        s = 1.0 + hook_punch * (1 - ease_out(min(1, t / 0.2)))
                     else:
                         s = 0.80 + 0.20 * ease_out(min(1, ct / 0.12)) + 0.04 * math.sin(min(1, ct / 0.22) * math.pi)
                     im = scaled(im0, s)
