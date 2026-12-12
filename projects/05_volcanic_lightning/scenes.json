@@ -1,0 +1,224 @@
+{
+ "title": [
+  "화산이 번개를",
+  "치는 이유"
+ ],
+ "title_delay": 2.0,
+ "voice": {
+  "name": "ko-KR-InJoonNeural",
+  "rate": "+30%",
+  "pitch": "-2Hz",
+  "gap_sec": 0.06
+ },
+ "tail": 0.3,
+ "bgm": false,
+ "cut_punch": 0.12,
+ "hook": {
+  "instant": true,
+  "punch": 0.1,
+  "sfx": "",
+  "lines": [
+   [
+    "화산이",
+    150,
+    false
+   ],
+   [
+    "번개를 칩니다",
+    170,
+    true
+   ]
+  ]
+ },
+ "lines": [
+  {
+   "id": "L1",
+   "text": "화산이 번개를 칩니다.",
+   "highlight": [
+    "번개를"
+   ]
+  },
+  {
+   "id": "L2",
+   "text": "폭발하는 화산재 속에서, 알갱이들이 서로 마구 부딪히거든요.",
+   "highlight": [
+    "부딪히거든요"
+   ],
+   "pauses": {
+    "속에서,": 0.08
+   }
+  },
+  {
+   "id": "L3",
+   "text": "그러면 정전기가 쌓이다가, 순간 번쩍! 번개가 됩니다.",
+   "highlight": [
+    "정전기가",
+    "번쩍"
+   ],
+   "pauses": {
+    "쌓이다가,": 0.08,
+    "번쩍!": 0.06
+   }
+  },
+  {
+   "id": "L4",
+   "text": "이런 번개를 더러운 뇌우라고 부르기도 해요.",
+   "highlight": [
+    "더러운",
+    "뇌우라고"
+   ]
+  },
+  {
+   "id": "L5",
+   "text": "화산재 기둥이 높이 솟아 얼음이 생기면, 번개는 훨씬 세지고요.",
+   "highlight": [
+    "얼음이",
+    "훨씬"
+   ],
+   "pauses": {
+    "생기면,": 0.08
+   }
+  },
+  {
+   "id": "L6",
+   "text": "2022년 통가 화산 폭발에서는, 분당 2,600번이 넘는 번개가 쳤습니다.",
+   "highlight": [
+    "2,600번이"
+   ],
+   "pauses": {
+    "폭발에서는,": 0.1
+   }
+  },
+  {
+   "id": "L7",
+   "text": "기록상 가장 강력한 번개 폭풍이었죠.",
+   "highlight": [
+    "가장",
+    "강력한"
+   ]
+  },
+  {
+   "id": "L8",
+   "text": "화산은 불만 뿜는 게 아니라, 번개도 칩니다.",
+   "highlight": [
+    "번개도"
+   ],
+   "pauses": {
+    "아니라,": 0.1
+   }
+  }
+ ],
+ "shots": [
+  {
+   "id": "s1",
+   "line": "L1",
+   "word": 0,
+   "type": "volcano",
+   "phase": "photo",
+   "view": "hook",
+   "events": {
+    "boom": "화산이",
+    "flash": "번개를"
+   },
+   "sfx": {
+    "boom": "thunder"
+   }
+  },
+  {
+   "id": "s2",
+   "line": "L2",
+   "word": 0,
+   "type": "volcano",
+   "phase": "particles",
+   "events": {
+    "hit": "부딪히거든요"
+   },
+   "sfx": {
+    "hit": "thud"
+   }
+  },
+  {
+   "id": "s3",
+   "line": "L3",
+   "word": 0,
+   "type": "volcano",
+   "phase": "charge",
+   "events": {
+    "charge": "정전기가",
+    "flash": "번쩍"
+   },
+   "sfx": {
+    "flash": "thunder"
+   }
+  },
+  {
+   "id": "s4",
+   "line": "L4",
+   "word": 0,
+   "type": "volcano",
+   "phase": "photo",
+   "view": "dirty",
+   "label": "더러운 뇌우",
+   "sub": "dirty thunderstorm",
+   "events": {
+    "label": "더러운",
+    "flash": "뇌우라고"
+   }
+  },
+  {
+   "id": "s5",
+   "line": "L5",
+   "word": 0,
+   "type": "volcano",
+   "phase": "ice",
+   "events": {
+    "ice": "얼음이",
+    "strong": "훨씬"
+   },
+   "sfx": {
+    "strong": "thunder"
+   }
+  },
+  {
+   "id": "s6",
+   "line": "L6",
+   "word": 0,
+   "type": "volcano",
+   "phase": "record",
+   "events": {
+    "count": "분당",
+    "num": "2,600번이"
+   },
+   "sfx": {
+    "num": "ding"
+   }
+  },
+  {
+   "id": "s7",
+   "line": "L7",
+   "word": 0,
+   "type": "volcano",
+   "phase": "compare",
+   "events": {
+    "win": "강력한"
+   },
+   "sfx": {
+    "win": "thud"
+   }
+  },
+  {
+   "id": "s8",
+   "line": "L8",
+   "word": 0,
+   "type": "volcano",
+   "phase": "photo",
+   "view": "end",
+   "events": {
+    "flash": "번개도"
+   },
+   "sfx": {
+    "flash": "thunder"
+   }
+  }
+ ]
+}

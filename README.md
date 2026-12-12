@@ -7,7 +7,8 @@ AI 기반 정보형 유튜브 쇼츠 제작 파이프라인. 채널: **몰랐지
 | 01 | [푸바오가 중국에 간 진짜 이유](projects/01_fubao_china/README.md) | [`output/01_fubao_china_v2.mp4`](output/01_fubao_china_v2.mp4) | v2 업로드 완료 |
 | 02 | [하늘에 가장 가까운 산은 어디일까? (침보라소)](projects/02_chimborazo/README.md) | [`output/02_chimborazo_v1.mp4`](output/02_chimborazo_v1.mp4) | v1 업로드 완료 |
 | 03 | [피 흘리는 빙하의 정체는? (블러드 폴스)](projects/03_blood_falls/README.md) | [`output/03_blood_falls_v1.mp4`](output/03_blood_falls_v1.mp4) | v1 업로드 완료 |
-| 04 | [겨울이 추운 진짜 이유는? (근일점)](projects/04_perihelion/README.md) | [`output/04_perihelion_v3.mp4`](output/04_perihelion_v3.mp4) | v3 질문형 후킹·빠른 전개 (검토 대기) |
+| 04 | [겨울이 추운 진짜 이유는? (근일점)](projects/04_perihelion/README.md) | [`output/04_perihelion_v3.mp4`](output/04_perihelion_v3.mp4) | v3 업로드 완료 |
+| 05 | [화산이 번개를 치는 이유 (화산 번개)](projects/05_volcanic_lightning/README.md) | [`output/05_volcanic_lightning_v1.mp4`](output/05_volcanic_lightning_v1.mp4) | v1 (검토 대기) |
 
 ## 구조
 ```
@@ -23,9 +24,10 @@ tools/gen_video.py          LTX-Video(CPU)로 키프레임을 2~3초 동작 클�
 tools/render.py             1080x1920 합성: AI 동작 클립, 실제 영상/사진 박스(핀 표시), 고정 제목, 큰 훅 자막, 단어 동기화 자막, 도장·발도장 연출, 단계별 엔드카드
 tools/diagrams.py           코드로 그리는 설명 도표(산 높이 비교, 자전하는 지구, 지구 중심 거리, 빙하 단면, 미생물, 태양-지구 궤도, 자전축, 햇빛 각도) — 단어 타이밍에 맞춰 움직임
 tools/space3d.py            실사형 3D 우주 장면: NASA 위성 지도를 입힌 지구(자전·기울기·낮밤·대기), 태양, 별, 원근 궤도
+tools/volcano.py            화산 번개 장면: 실제 사진·위성 영상 재생(번쩍임), 확대한 화산재 알갱이 충돌, 정전기와 번개, 화산재 기둥과 얼음, 기록 막대그래프
 tools/quiz.py               위아래 분할 퀴즈 화면(답=구독/좋아요), 초시계, 정답 공개
 tools/make_icons.js         구독·좋아요 아이콘 렌더링(Chromium)
-tools/audio.py              배경음악/효과음 직접 합성 + 덕킹 믹스
+tools/audio.py              배경음악/효과음(휙·쿵·띵·천둥·초시계) 직접 합성 + 덕킹 믹스
 output/                     최종 mp4
 ```
 

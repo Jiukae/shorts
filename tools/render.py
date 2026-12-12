@@ -56,7 +56,7 @@ def plan(proj):
         shots.append({**s, "start": round(t, 3)})
     for i, s in enumerate(shots):
         s["end"] = shots[i + 1]["start"] if i + 1 < len(shots) else duration
-    thuds, dings = [], []
+    thuds, dings, thunders = [], [], []
     for s in shots:
         if s.get("overlay") in ("stamp", "contract"):
             ln = lines[s["line"]]
@@ -67,7 +67,7 @@ def plan(proj):
             thuds.append(s["stamp_t"])
     for s in shots:
         # "events": {name: word} -> seconds from the shot start, used by diagrams / photo pins;
-        # "sfx": {name: "thud"|"ding"} adds a sound on that event
+        # "sfx": {name: "thud"|"ding"|"thunder"} adds a sound on that event
         if s.get("events") and s["line"] in lines:
             s["event_t"] = {}
             for name, key in s["events"].items():
@@ -78,12 +78,13 @@ def plan(proj):
                 s["event_t"][name] = round(w["start"] - s["start"], 3)
                 kind = s.get("sfx", {}).get(name)
                 if kind:
-                    (thuds if kind == "thud" else dings).append(w["start"])
+                    {"thud": thuds, "thunder": thunders}.get(kind, dings).append(w["start"])
     hook = lines[cfg["lines"][0]["id"]]
     keys = cfg["lines"][0].get("highlight", []) + cfg["lines"][0].get("red", [])
-    if keys:
+    hook_sfx = cfg.get("hook", {}).get("sfx", "ding")   # sound on the hook's first highlighted word
+    if keys and hook_sfx:
         k = next(j for j, w in enumerate(hook["words"]) if keys[0] in w["text"])
-        dings.append(hook["words"][k]["start"])
+        {"thud": thuds, "thunder": thunders}.get(hook_sfx, dings).append(hook["words"][k]["start"])
     # stopwatch ticking during a quiz: from the quiz start until its "timeup" event
     ticks = [[round(s["start"] + s.get("timer_start", 0.3), 3), round(s["start"] + s["event_t"]["timeup"], 3)]
              for s in shots if s["type"] == "quiz" and "timeup" in s.get("event_t", {})]
@@ -93,7 +94,7 @@ def plan(proj):
         dings += [end_start, end_start + ec["question_at"]]
     out = {"duration": duration, "end_start": end_start if ec else None,
            "cuts": [{"t": s["start"], "id": s["id"]} for s in shots],
-           "thuds": thuds, "dings": dings, "ticks": ticks, "shots": shots}
+           "thuds": thuds, "dings": dings, "thunders": thunders, "ticks": ticks, "shots": shots}
     (proj / "build/cuts.json").write_text(json.dumps(out, ensure_ascii=False, indent=1))
     return cfg, tl, out
 
@@ -701,7 +702,7 @@ def main():
     proj = Path(args.project).resolve()
     cfg, tl, pl = plan(proj)
     if args.plan:
-        print(json.dumps({k: pl[k] for k in ("duration", "cuts", "thuds", "dings")}, ensure_ascii=False))
+        print(json.dumps({k: pl[k] for k in ("duration", "cuts", "thuds", "dings", "thunders")}, ensure_ascii=False))
         return
 
     depth_fn = get_depth_fn(proj)
@@ -714,6 +715,9 @@ def main():
         elif s["type"] == "space":
             from space3d import SpaceShot
             sources.append(SpaceShot(s))
+        elif s["type"] == "volcano":
+            from volcano import VolcanoShot
+            sources.append(VolcanoShot(s))
         elif s["type"] == "photo":
             sources.append(PhotoShot(s))
         elif s["type"] == "quiz":

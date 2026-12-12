@@ -124,6 +124,21 @@ def ding():
     return y / np.max(np.abs(y))
 
 
+def thunder(seed=0):
+    """Lightning crack (bright noise burst) followed by a low rolling rumble."""
+    r = np.random.default_rng(100 + seed)
+    t = np.arange(int(1.6 * SR)) / SR
+    noise = r.standard_normal(len(t))
+    crack = sosfilt(butter(2, 1200, "high", fs=SR, output="sos"), noise) * np.exp(-t * 28)
+    crack += sosfilt(butter(2, [300, 3000], "band", fs=SR, output="sos"), noise) * np.exp(-np.maximum(t - 0.06, 0) * 18) * (t > 0.06) * 0.6
+    rumble = sosfilt(butter(4, 160, "low", fs=SR, output="sos"), r.standard_normal(len(t)))
+    rumble /= np.max(np.abs(rumble)) + 1e-9
+    wob = 0.6 + 0.4 * np.sin(2 * np.pi * 3.1 * t + r.uniform(0, 6))
+    rumble *= np.clip(t / 0.05, 0, 1) * np.exp(-t * 2.4) * wob
+    y = 0.8 * crack / (np.max(np.abs(crack)) + 1e-9) + 1.1 * rumble
+    return y / np.max(np.abs(y))
+
+
 def tick(high=True):
     """Stopwatch tick (high) / tock (low): a short filtered click plus a fast-decaying blip."""
     t = np.arange(int(0.07 * SR)) / SR
@@ -174,6 +189,8 @@ def main():
         place(sfx, thud(), t, 0.55)
     for t in plan.get("dings", []):
         place(sfx, ding(), t, 0.12)
+    for j, t in enumerate(plan.get("thunders", [])):
+        place(sfx, thunder(j), max(0.0, t - 0.02), 0.32)
     # quiz stopwatch: tick-tock every half second, louder where nobody is speaking
     speaking = np.clip(env / (np.percentile(env, 95) + 1e-9), 0, 1)
     for a, b in plan.get("ticks", []):
